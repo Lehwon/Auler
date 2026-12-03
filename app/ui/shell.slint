@@ -38,20 +38,12 @@ export component TopBar inherits Rectangle {
             horizontal-stretch: 0;
             VerticalLayout {
                 alignment: center;
-                Rectangle {
-                    width: 26px;
-                    height: 26px;
-                    border-radius: 5px;
-                    background: Theme.action;
-                    Text {
-                        text: "A";
-                        color: Theme.on-action;
-                        font-size: Theme.font-section;
-                        font-weight: 700;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        accessible-role: AccessibleRole.none;
-                    }
+                Image {
+                    source: @image-url("assets/auler-logo.svg");
+                    width: 28px;
+                    height: 28px;
+                    image-fit: contain;
+                    accessible-role: AccessibleRole.none;
                 }
             }
             Text {

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="tileBg" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F9FBFF"/>
+      <stop offset="100%" stop-color="#EEF4FC"/>
+    </linearGradient>
+    <linearGradient id="clockBg" x1="146" y1="140" x2="208" y2="214" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2960B8"/>
+      <stop offset="100%" stop-color="#1E4B94"/>
+    </linearGradient>
+    <clipPath id="gridClip">
+      <rect x="43.5" y="45.5" width="161" height="145" rx="10.5"/>
+    </clipPath>
+  </defs>
+
+  <!-- Rounded-square tile (transparent outside) -->
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#tileBg)" stroke="#7486A2" stroke-width="6"/>
+
+  <!-- Timetable grid contents -->
+  <g clip-path="url(#gridClip)">
+    <!-- White table body -->
+    <rect x="44" y="46" width="160" height="144" fill="#FFFFFF"/>
+    <!-- Soft slate-blue header bar -->
+    <rect x="44" y="46" width="160" height="28" fill="#DCE4F0"/>
+
+    <!-- Grid divider lines -->
+    <path d="M84 46V190M124 46V190M164 46V190M44 74H204M44 103H204M44 132H204M44 161H204" stroke="#7E91AC" stroke-width="2.5"/>
+
+    <!-- Row 1 time-slot cards -->
+    <rect x="50" y="79" width="28" height="19" rx="4" fill="#2456A6"/>
+    <rect x="90" y="79" width="28" height="19" rx="4" fill="#9BC0F5"/>
+    <rect x="130" y="79" width="28" height="19" rx="4" fill="#2456A6"/>
+    <rect x="170" y="79" width="28" height="19" rx="4" fill="#9BC0F5"/>
+
+    <!-- Row 2 time-slot cards (with warm amber highlight) -->
+    <rect x="50" y="108" width="28" height="19" rx="4" fill="#2456A6"/>
+    <rect x="90" y="108" width="28" height="19" rx="4" fill="#E2972E"/>
+    <rect x="130" y="108" width="28" height="19" rx="4" fill="#9BC0F5"/>
+    <rect x="170" y="108" width="28" height="19" rx="4" fill="#2456A6"/>
+
+    <!-- Row 3 time-slot cards -->
+    <rect x="50" y="137" width="28" height="19" rx="4" fill="#2456A6"/>
+    <rect x="90" y="137" width="28" height="19" rx="4" fill="#9BC0F5"/>
+
+    <!-- Row 4 time-slot cards -->
+    <rect x="50" y="166" width="28" height="19" rx="4" fill="#2456A6"/>
+    <rect x="90" y="166" width="28" height="19" rx="4" fill="#9BC0F5"/>
+  </g>
+
+  <!-- Outer timetable grid border -->
+  <rect x="40.5" y="42.5" width="167" height="151" rx="14" stroke="#7E91AC" stroke-width="7"/>
+
+  <!-- Overlapping bottom-right analog clock badge -->
+  <circle cx="177" cy="177" r="48.5" fill="#FFFFFF"/>
+  <circle cx="177" cy="177" r="43.5" fill="url(#clockBg)"/>
+  <circle cx="177" cy="177" r="34.5" stroke="#FFFFFF" stroke-width="5.2"/>
+  <path d="M164 168L177 177L195 162" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="177" cy="177" r="4.5" fill="#2456A6" stroke="#FFFFFF" stroke-width="3.6"/>
+</svg>

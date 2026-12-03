@@ -107,11 +107,30 @@ export component AboutPage inherits VerticalLayout {
                 VerticalLayout {
                     padding: Theme.panel-padding;
                     spacing: Theme.space-medium;
-                    Text { text: "Auler"; font-size: Theme.font-dialog; font-weight: 700; color: Theme.text; }
-                    Text {
-                        text: @tr("Lightweight local timetabling tool for university department offices");
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
+                    HorizontalLayout {
+                        spacing: Theme.space-md;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 0;
+                            Image {
+                                source: @image-url("assets/auler-logo.svg");
+                                width: 42px;
+                                height: 42px;
+                                image-fit: contain;
+                                accessible-role: AccessibleRole.none;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            horizontal-stretch: 1;
+                            Text { text: "Auler"; font-size: Theme.font-dialog; font-weight: 700; color: Theme.text; }
+                            Text {
+                                text: @tr("Lightweight local timetabling tool for university department offices");
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
                     }
                     Divider {}
                     InfoRow {
