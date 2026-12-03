@@ -3,7 +3,7 @@ resolver = "3"
 members = ["app", "crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.4.5"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/Lehwon/Auler"
@@ -12,6 +12,7 @@ repository = "https://github.com/Lehwon/Auler"
 auler-domain = { path = "crates/auler-domain" }
 auler-engine = { path = "crates/auler-engine" }
 auler-io = { path = "crates/auler-io" }
+auler-mcp = { path = "crates/auler-mcp" }
 auler-samples = { path = "crates/auler-samples" }
 auler-store = { path = "crates/auler-store" }
 serde = { version = "1.0.229", features = ["derive"] }

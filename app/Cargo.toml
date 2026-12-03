@@ -13,10 +13,14 @@ identifier = "io.github.lehwon.auler"
 publisher = "Lehwon"
 homepage = "https://github.com/Lehwon/Auler"
 formats = ["nsis"]
+binaries = [{ path = "auler", main = true }, { path = "auler-mcp", main = false }]
 resources = [
     { src = "../LICENSE", target = "LICENSE" },
     { src = "../THIRD-PARTY.md", target = "THIRD-PARTY.md" },
     { src = "../docs/install.md", target = "INSTALL.md" },
+    { src = "../docs/user-guide.md", target = "GUIDE.md" },
+    { src = "../docs/mcp.md", target = "MCP.md" },
+    { src = "../LICENSES/CDLA-Permissive-2.0.md", target = "LICENSES/CDLA-Permissive-2.0.md" },
     { src = "../templates/auler-standard-v1.ko.xlsx", target = "templates/auler-standard-v1.ko.xlsx" },
     { src = "../templates/auler-standard-v1.en.xlsx", target = "templates/auler-standard-v1.en.xlsx" },
     { src = "../templates/school-submission-example.json", target = "templates/school-submission-example.json" },
@@ -56,8 +60,17 @@ tempfile = "3.27.0"
 slint-build = "1.19.1"
 
 [target."cfg(windows)".dependencies]
+arboard = { version = "3.7.0", default-features = false }
+auler-mcp.workspace = true
+base64 = "0.22.1"
 raw-window-handle = "0.6.2"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_UI_Shell", "Win32_UI_Controls_Dialogs"] }
+ring = "0.17.14"
+serde.workspace = true
+ureq = { version = "2.12.1", default-features = false, features = ["json", "tls"] }
+url = "2.5.9"
+uuid = { version = "1.29.3", features = ["v4"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_Security_Credentials", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_UI_Shell", "Win32_UI_Accessibility", "Win32_UI_Controls_Dialogs"] }
+zeroize = "1.9.0"
 
 [dev-dependencies]
 i-slint-backend-testing = { version = "1.19.1", features = ["renderer-software"] }

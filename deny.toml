@@ -31,6 +31,10 @@ ignore = true
 name = "ar_archive_writer"
 allow = ["Apache-2.0 WITH LLVM-exception"]
 
+[[licenses.exceptions]]
+name = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

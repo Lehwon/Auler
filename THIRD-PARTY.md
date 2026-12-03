@@ -5,7 +5,13 @@ Auler 실행 파일(Windows)에 들어가는 오픈소스 구성 요소와 라�
 
 Slint는 GPL-3.0, Slint Royalty-free 2.0, Slint Software 3.0 중 하나로 쓸 수 있으며, Auler는 Royalty-free 2.0을 따른다. 앱의 정보 화면에 `AboutSlint`를 표시한다.
 
-구성 요소 368개
+ChatGPT 연결 버튼의 마크는 [OpenAI Sign-in with ChatGPT DevKit](https://github.com/openai/sign-in-with-chatgpt-devkit/blob/0a36fefeb913055c8c7a1a29b63d82b96b2e841a/assets/brand/chatgpt-button-white-21.svg)에서 가져왔다. [OpenAI 브랜드 가이드라인](https://openai.com/brand/)을 따른다.
+
+`webpki-roots`의 인증서 데이터는 CCADB를 출처로 한다. 설치본의 `LICENSES`에 데이터 이용 조건 전문을 제공한다. [CDLA-Permissive-2.0](LICENSES/CDLA-Permissive-2.0.md)
+
+화면은 Windows 시스템 글꼴을 사용한다. PDF는 시스템의 맑은 고딕 보통체와 굵은체에서 사용한 글리프를 포함한다. 글꼴 파일은 Windows에서 제공한다. [Windows 11 글꼴 목록](https://learn.microsoft.com/en-us/typography/fonts/windows_11_font_list) · [Microsoft 글꼴 사용 안내](https://learn.microsoft.com/en-us/typography/fonts/font-faq)
+
+구성 요소 378개
 
 | 이름 | 버전 | 라이선스 | 저장소 |
 |---|---|---|---|
@@ -95,6 +101,7 @@ Slint는 GPL-3.0, Slint Royalty-free 2.0, Slint Software 3.0 중 하나로 쓸 �
 | fontdb | 0.24.0 | MIT | <https://github.com/RazrFalcon/fontdb> |
 | fontique | 0.12.0 | Apache-2.0 OR MIT | <https://github.com/linebender/parley> |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> |
 | gif | 0.14.2 | MIT OR Apache-2.0 | <https://github.com/image-rs/image-gif> |
 | glidesort | 0.1.2 | MIT OR Apache-2.0 | <https://github.com/orlp/glidesort> |
@@ -231,12 +238,16 @@ Slint는 GPL-3.0, Slint Royalty-free 2.0, Slint Software 3.0 중 하나로 쓸 �
 | resvg | 0.47.0 | Apache-2.0 OR MIT | <https://github.com/linebender/resvg> |
 | resvg | 0.49.0 | Apache-2.0 OR MIT | <https://github.com/linebender/resvg> |
 | rgb | 0.8.53 | MIT | <https://github.com/kornelski/rust-rgb> |
+| ring | 0.17.14 | Apache-2.0 AND ISC | <https://github.com/briansmith/ring> |
 | roman-numerals-rs | 3.1.0 | 0BSD OR CC0-1.0 | <https://github.com/AA-Turner/roman-numerals/> |
 | roxmltree | 0.21.2 | MIT OR Apache-2.0 | <https://github.com/RazrFalcon/roxmltree> |
 | rusqlite | 0.43.0 | MIT | <https://github.com/rusqlite/rusqlite> |
 | rust_decimal | 1.43.0 | MIT | <https://github.com/paupino/rust-decimal> |
 | rust_xlsxwriter | 0.104.0 | MIT OR Apache-2.0 | <https://github.com/jmcnamara/rust_xlsxwriter> |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | <https://github.com/rust-lang/rustc-hash> |
+| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls> |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | <https://github.com/rustls/pki-types> |
+| rustls-webpki | 0.103.17 | ISC | <https://github.com/rustls/webpki> |
 | rustybuzz | 0.20.1 | MIT | <https://github.com/harfbuzz/rustybuzz> |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 | <https://github.com/dtolnay/ryu> |
 | same-file | 1.0.6 | Unlicense/MIT | <https://github.com/BurntSushi/same-file> |
@@ -269,6 +280,7 @@ Slint는 GPL-3.0, Slint Royalty-free 2.0, Slint Software 3.0 중 하나로 쓸 �
 | strum | 0.27.2 | MIT | <https://github.com/Peternator7/strum> |
 | strum | 0.28.0 | MIT | <https://github.com/Peternator7/strum> |
 | subsetter | 0.2.6 | MIT OR Apache-2.0 | <https://github.com/typst/subsetter> |
+| subtle | 2.6.1 | BSD-3-Clause | <https://github.com/dalek-cryptography/subtle> |
 | svgtypes | 0.16.2 | Apache-2.0 OR MIT | <https://github.com/linebender/svgtypes> |
 | swash | 0.2.10 | Apache-2.0 OR MIT | <https://github.com/dfrg/swash> |
 | syntect | 5.3.0 | MIT | <https://github.com/trishume/syntect> |
@@ -323,6 +335,8 @@ Slint는 GPL-3.0, Slint Royalty-free 2.0, Slint Software 3.0 중 하나로 쓸 �
 | unicode-vo | 0.1.0 | MIT/Apache-2.0 | <https://github.com/RazrFalcon/unicode-vo> |
 | unsafe-libyaml | 0.2.11 | MIT | <https://github.com/dtolnay/unsafe-libyaml> |
 | unscanny | 0.1.0 | MIT OR Apache-2.0 | <https://github.com/typst/unscanny> |
+| untrusted | 0.9.0 | ISC | <https://github.com/briansmith/untrusted> |
+| ureq | 2.12.1 | MIT OR Apache-2.0 | <https://github.com/algesten/ureq> |
 | url | 2.5.9 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> |
 | usvg | 0.47.0 | Apache-2.0 OR MIT | <https://github.com/linebender/resvg> |
 | usvg | 0.49.0 | Apache-2.0 OR MIT | <https://github.com/linebender/resvg> |
@@ -340,6 +354,8 @@ Slint는 GPL-3.0, Slint Royalty-free 2.0, Slint Software 3.0 중 하나로 쓸 �
 | wasmi_ir | 1.1.0 | MIT/Apache-2.0 | <https://github.com/wasmi-labs/wasmi> |
 | wasmparser | 0.239.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | <https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasmparser> |
 | webbrowser | 1.2.7 | MIT OR Apache-2.0 | <https://github.com/amodm/webbrowser-rs> |
+| webpki-roots | 0.26.11 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> |
+| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> |
 | weezl | 0.1.12 | MIT OR Apache-2.0 | <https://github.com/image-rs/weezl> |
 | winapi-util | 0.1.11 | Unlicense OR MIT | <https://github.com/BurntSushi/winapi-util> |
 | windows | 0.62.2 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |

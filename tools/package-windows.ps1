@@ -17,7 +17,7 @@ Push-Location -LiteralPath $root
 try {
     $env:CARGO_TARGET_DIR = Join-Path $root 'target/windows-release'
     $env:CARGO_ENCODED_RUSTFLAGS = '-C' + [char]31 + 'target-feature=+crt-static'
-    cargo build --release --locked --package auler --target $target
+    cargo build --release --locked --package auler --package auler-mcp --target $target
     if ($LASTEXITCODE -ne 0) { throw 'Auler release build failed.' }
 
     $metadataJson = cargo metadata --locked --no-deps --format-version 1
