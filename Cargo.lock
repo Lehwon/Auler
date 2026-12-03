@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "auler"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "arboard",
  "auler-domain",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "auler-cli"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "auler-domain",
  "auler-engine",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "auler-domain"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -510,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "auler-engine"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "auler-domain",
  "auler-samples",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "auler-io"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "auler-domain",
  "auler-engine",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "auler-mcp"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "auler-domain",
  "auler-store",
@@ -552,7 +552,7 @@ dependencies = [
 
 [[package]]
 name = "auler-samples"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "auler-domain",
  "rust_xlsxwriter",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "auler-store"
-version = "0.4.5"
+version = "0.4.6"
 dependencies = [
  "auler-domain",
  "auler-engine",
