@@ -1,12 +1,17 @@
 import { ComboBox } from "std-widgets.slint";
 import { Theme, Badge, Tone, Icon, Dot, FocusRing } from "theme.slint";
-import { ActionButton, SearchField } from "components.slint";
+import { ActionButton, ButtonVariant, SearchField, TermSelector, VerticalDivider } from "components.slint";
 import { Labels } from "labels.slint";
 
 // 상단바: 학과/학기, 버전, 저장 상태, 검색, 언어
 // 학과명은 원본 자료, 학기 표기는 앱이 만드는 문구다.
 export component TopBar inherits Rectangle {
+    in property <bool> compact;
+    in property <bool> assistant-enabled;
+    in property <bool> assistant-open;
+    callback assistant();
     in property <string> department;
+    in property <string> project-name;
     in property <string> term-label;
     in property <string> version;
     in property <int> language-index;
@@ -15,6 +20,7 @@ export component TopBar inherits Rectangle {
     in property <[string]> term-options;
     in property <int> term-index: -1;
     callback term-selected(int);
+    callback new-workspace();
     callback change-workspace();
     callback language-selected(int);
 
@@ -25,7 +31,7 @@ export component TopBar inherits Rectangle {
     HorizontalLayout {
         padding-left: Theme.space-large;
         padding-right: Theme.space-large;
-        spacing: 12px;
+        spacing: root.compact ? 6px : 12px;
 
         HorizontalLayout {
             spacing: 8px;
@@ -39,8 +45,8 @@ export component TopBar inherits Rectangle {
                     background: Theme.action;
                     Text {
                         text: "A";
-                        color: white;
-                        font-size: 15px;
+                        color: Theme.on-action;
+                        font-size: Theme.font-section;
                         font-weight: 700;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -50,17 +56,24 @@ export component TopBar inherits Rectangle {
             }
             Text {
                 text: "Auler";
-                font-size: 18px;
+                font-size: Theme.font-dialog;
                 font-weight: 700;
                 color: Theme.text;
                 vertical-alignment: center;
             }
         }
 
-        if root.workspace-visible: Rectangle { width: Theme.space-medium; }
+        if root.workspace-visible && !root.compact: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            VerticalDivider { height: 20px; }
+        }
 
         if root.workspace-visible: Text {
-            text: root.live-workspace ? root.department : root.department + "  /  " + root.term-label;
+            text: root.live-workspace
+                ? (root.project-name == "" ? root.department : root.project-name)
+                : root.department + "  /  " + root.term-label;
+            accessible-description: root.live-workspace && root.project-name != root.department ? root.department : "";
             color: Theme.text;
             font-weight: 600;
             vertical-alignment: center;
@@ -70,10 +83,10 @@ export component TopBar inherits Rectangle {
         if root.workspace-visible && root.term-options.length > 0: VerticalLayout {
             alignment: center;
             horizontal-stretch: 0;
-            ComboBox {
+            TermSelector {
                 width: 180px;
                 model: root.term-options;
-                current-index: root.term-index;
+                selected-index: root.term-index;
                 accessible-label: @tr("Academic term");
                 selected(value) => { root.term-selected(self.current-index); }
             }
@@ -86,15 +99,15 @@ export component TopBar inherits Rectangle {
         Rectangle { horizontal-stretch: 1; }
 
         if root.workspace-visible: HorizontalLayout {
-            spacing: 6px;
+            spacing: 5px;
             horizontal-stretch: 0;
             VerticalLayout {
                 alignment: center;
-                Dot { background: Theme.success; }
+                Dot { width: 6px; height: 6px; border-radius: 3px; background: Theme.success; }
             }
             Text {
                 text: @tr("Saved");
-                color: Theme.success;
+                color: Theme.text-muted;
                 font-size: Theme.font-small;
                 vertical-alignment: center;
             }
@@ -108,11 +121,42 @@ export component TopBar inherits Rectangle {
                 placeholder-text: @tr("Search");
             }
         }
+        if root.workspace-visible && root.live-workspace && !root.compact: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            VerticalDivider { height: 20px; }
+        }
         if root.workspace-visible && root.live-workspace: VerticalLayout {
             alignment: center;
             ActionButton {
-                text: @tr("Workspaces");
+                text: @tr("New workspace");
+                variant: ButtonVariant.subtle;
+                clicked => { root.new-workspace(); }
+            }
+        }
+        if root.workspace-visible && root.live-workspace: VerticalLayout {
+            alignment: center;
+            ActionButton {
+                text: @tr("Change workspace");
+                variant: ButtonVariant.subtle;
                 clicked => { root.change-workspace(); }
+            }
+        }
+        if root.workspace-visible && root.assistant-enabled && !root.compact: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            VerticalDivider { height: 20px; }
+        }
+        if root.workspace-visible && root.assistant-enabled: VerticalLayout {
+            alignment: center;
+            ActionButton {
+                icon: @image-url("assets/spark.svg");
+                icon-size: 18px;
+                colorize-icon: Theme.high-contrast || root.assistant-open;
+                accessible-label: @tr("AI assistant");
+                checkable: true; checked: root.assistant-open;
+                changed checked => { if !self.checked { self.focus(); } }
+                clicked => { root.assistant(); }
             }
         }
         VerticalLayout {
@@ -158,6 +202,7 @@ export component NavItem inherits FocusScope {
         root.clicked();
     }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Return || event.text == Key.Space) {
             root.clicked();
             return accept;
@@ -173,21 +218,32 @@ export component NavItem inherits FocusScope {
 
     Rectangle {
         border-radius: Theme.radius;
-        background: root.active ? Theme.action-soft : touch.has-hover ? Theme.neutral-soft : transparent;
+        background: root.active ? (Theme.high-contrast ? Theme.contrast-selection : Theme.action-soft) : touch.has-hover ? Theme.surface-hover : transparent;
+        border-width: root.active && Theme.high-contrast ? 2px : 0px;
+        border-color: Theme.focus;
+
+        if root.active && !Theme.high-contrast: Rectangle {
+            x: 0px;
+            y: 8px;
+            width: 3px;
+            height: parent.height - 16px;
+            border-radius: 2px;
+            background: Theme.action;
+        }
 
         HorizontalLayout {
-            padding-left: root.compact ? 0px : 12px;
-            padding-right: root.compact ? 0px : 12px;
-            spacing: 12px;
+            padding-left: root.compact ? 0px : Theme.space-md;
+            padding-right: root.compact ? 0px : Theme.space-md;
+            spacing: Theme.space-md;
             alignment: root.compact ? center : start;
             Icon {
                 text: root.icon;
-                color: root.active ? Theme.action : Theme.text-muted;
+                color: root.active ? (Theme.high-contrast ? Theme.contrast-selection-text : Theme.action) : Theme.text-muted;
                 width: 20px;
             }
             if !root.compact: Text {
                 text: root.label;
-                color: root.active ? Theme.action : Theme.text;
+                color: root.active ? (Theme.high-contrast ? Theme.contrast-selection-text : Theme.action) : Theme.text;
                 font-weight: root.active ? 700 : 400;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -229,8 +285,14 @@ export component StatusBar inherits Rectangle {
     in property <string> right-text;
 
     height: 28px;
-    background: Theme.neutral-soft;
+    background: Theme.surface-subtle;
     accessible-role: AccessibleRole.content-info;
+
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.border;
+    }
 
     HorizontalLayout {
         padding-left: Theme.space-large;
@@ -238,7 +300,7 @@ export component StatusBar inherits Rectangle {
         spacing: 6px;
         VerticalLayout {
             alignment: center;
-            Dot { background: Theme.success; }
+            Dot { width: 6px; height: 6px; border-radius: 3px; background: Theme.border-strong; }
         }
         Text {
             text: root.left-text;
@@ -250,7 +312,7 @@ export component StatusBar inherits Rectangle {
         Rectangle { horizontal-stretch: 1; }
         Text {
             text: root.right-text;
-            color: Theme.text-muted;
+            color: Theme.text-subtle;
             font-size: Theme.font-small;
             vertical-alignment: center;
             overflow: elide;

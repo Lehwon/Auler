@@ -1,0 +1,270 @@
+import { ScrollView } from "std-widgets.slint";
+import { ActionButton, ButtonVariant, Divider, SectionHeader, StatusBanner, TermSelector } from "components.slint";
+import { Badge, FocusRing, Icon, Icons, Panel, Theme, Tone } from "theme.slint";
+
+export enum ChatCommand { load, startup, connect, consent, reopen, cancel, disconnect, switch-account, pick-account, connect-saved, manage-usage, got-it, models, model, test }
+export enum ChatStatus { signed-out, connecting, finishing, connected, permission-needed, plan-unavailable, expired }
+
+export struct ChatView {
+    status: ChatStatus,
+    account: string,
+    registered: bool,
+    saved: [string],
+    saved-index: int,
+    busy: bool,
+    busy-message: string,
+    can-cancel: bool,
+    browser-opened: bool,
+    welcome: bool,
+    models: [string],
+    model-index: int,
+    notice: string,
+    limited: bool,
+    notice-error: bool,
+}
+
+export component ChatSignIn inherits FocusScope {
+    callback clicked();
+    property <bool> keyboard-focus;
+    min-width: 214px;
+    min-height: 36px;
+    accessible-role: button;
+    accessible-label: "Continue with ChatGPT";
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { root.keyboard-focus = false; }
+    key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
+        if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+    Rectangle {
+        background: !root.enabled ? Theme.text-muted
+            : Theme.high-contrast ? Theme.contrast-selection
+            : hit.has-hover ? #303030 : #101010;
+        border-width: Theme.high-contrast ? 1px : 0px;
+        border-color: Theme.focus;
+        border-radius: Theme.radius;
+        HorizontalLayout {
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
+            spacing: Theme.space-medium;
+            alignment: center;
+            Image {
+                source: @image-url("assets/chatgpt-button-white-21.svg");
+                width: 18px;
+                height: 18px;
+                colorize: Theme.high-contrast ? Theme.contrast-selection-text : transparent;
+                cross-axis-self-alignment: center;
+            }
+            Text {
+                text: "Continue with ChatGPT";
+                color: Theme.on-action;
+                font-weight: 600;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+    hit := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.focus(); root.clicked(); } }
+    if root.keyboard-focus: FocusRing {
+        x: -2px;
+        y: -2px;
+        width: root.width + 4px;
+        height: root.height + 4px;
+    }
+}
+
+export component AiConnectionsPane inherits ScrollView {
+    in property <ChatView> chat;
+    in property <bool> mcp-on;
+    in property <bool> workspace-open;
+    callback action(ChatCommand, int);
+    callback open-mcp();
+    callback workspaces();
+
+    private property <string> status-text: root.chat.status == ChatStatus.connecting ? @tr("Waiting for browser")
+        : root.chat.status == ChatStatus.finishing ? @tr("Finishing connection")
+        : root.chat.status == ChatStatus.connected ? @tr("ChatGPT connected")
+        : root.chat.status == ChatStatus.permission-needed ? @tr("Plan permission needed")
+        : root.chat.status == ChatStatus.plan-unavailable ? @tr("ChatGPT plan unavailable")
+        : root.chat.status == ChatStatus.expired ? @tr("Sign-in expired") : @tr("Not connected");
+    private property <bool> signed-in: root.chat.status == ChatStatus.connected || root.chat.status == ChatStatus.permission-needed || root.chat.status == ChatStatus.plan-unavailable;
+    private property <bool> sign-in-pending: root.chat.status == ChatStatus.connecting || root.chat.status == ChatStatus.finishing;
+    content-width: root.visible-width;
+    content-height: body.preferred-height;
+
+    body := VerticalLayout {
+        width: root.visible-width - Theme.scrollbar-gutter;
+        height: self.preferred-height;
+        spacing: Theme.space-md;
+        HorizontalLayout {
+            spacing: Theme.space-md;
+            Panel {
+                width: (body.width - Theme.space-md) / 2;
+                VerticalLayout {
+                    alignment: start;
+                    padding: Theme.panel-padding;
+                    spacing: Theme.space-medium;
+                    SectionHeader {
+                        title: @tr("ChatGPT (built-in AI)");
+                        Badge {
+                            text: root.status-text;
+                            tone: root.chat.status == ChatStatus.connected ? Tone.success : root.chat.status == ChatStatus.expired ? Tone.warning : Tone.neutral;
+                        }
+                    }
+                    if root.signed-in && root.chat.account != "": Text { text: root.chat.account; color: Theme.text-muted; font-size: Theme.font-small; overflow: elide; }
+                    if root.chat.busy-message != "" && !root.sign-in-pending: StatusBanner { message: root.chat.busy-message; }
+                    if root.chat.can-cancel && !root.sign-in-pending: HorizontalLayout {
+                        alignment: start;
+                        ActionButton { text: @tr("Cancel"); clicked => { root.action(ChatCommand.cancel, 0); } }
+                    }
+                    if !root.signed-in && !root.sign-in-pending: Text {
+                        text: @tr("Use your ChatGPT account for approved conversions, scheduling suggestions, and document drafts.");
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    if !root.signed-in && !root.sign-in-pending: HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        alignment: start;
+                        ChatSignIn { enabled: !root.chat.busy; clicked => { root.action(ChatCommand.connect, 0); } }
+                    }
+                    if !root.signed-in && !root.sign-in-pending && root.chat.registered: HorizontalLayout {
+                        alignment: start;
+                        ActionButton { text: @tr("Change account"); variant: ButtonVariant.subtle; enabled: !root.chat.busy; clicked => { root.action(ChatCommand.switch-account, 0); } }
+                    }
+                    if root.chat.status == ChatStatus.connecting: StatusBanner {
+                        message: @tr("Complete the connection in your browser.");
+                    }
+                    if root.chat.status == ChatStatus.connecting: HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        alignment: start;
+                        ActionButton { text: @tr("Reopen browser"); enabled: root.chat.browser-opened; clicked => { root.action(ChatCommand.reopen, 0); } }
+                        ActionButton { text: @tr("Cancel"); variant: ButtonVariant.subtle; enabled: root.chat.can-cancel; clicked => { root.action(ChatCommand.cancel, 0); } }
+                    }
+                    if root.chat.status == ChatStatus.finishing: StatusBanner { message: @tr("Saving the connection for this Windows account."); }
+                    if root.chat.status == ChatStatus.permission-needed: Text {
+                        text: @tr("You are signed in. Enable plan usage to send AI requests."); color: Theme.text-muted; wrap: word-wrap;
+                    }
+                    if root.chat.status == ChatStatus.permission-needed: HorizontalLayout {
+                        alignment: start;
+                        ActionButton { text: @tr("Enable ChatGPT plan usage"); primary: true; enabled: !root.chat.busy; clicked => { root.action(ChatCommand.consent, 0); } }
+                    }
+                    if root.chat.status == ChatStatus.connected: HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        Text { text: @tr("Using ChatGPT plan"); color: Theme.text-muted; vertical-alignment: center; horizontal-stretch: 1; }
+                        ActionButton { text: @tr("Manage usage"); primary: root.chat.limited; variant: ButtonVariant.subtle; clicked => { root.action(ChatCommand.manage-usage, 0); } }
+                    }
+                    if root.chat.status == ChatStatus.connected && root.chat.models.length > 0: TermSelector {
+                        model: root.chat.models;
+                        selected-index: root.chat.model-index;
+                        accessible-label: @tr("ChatGPT model");
+                        enabled: !root.chat.busy;
+                        selected => { root.action(ChatCommand.model, self.current-index); }
+                    }
+                    if root.chat.status == ChatStatus.connected && root.chat.models.length > 0: HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        ActionButton { text: @tr("Test ChatGPT"); enabled: !root.chat.busy && !root.chat.limited; clicked => { root.action(ChatCommand.test, root.chat.model-index); } }
+                        Text { text: @tr("Sends a short sample request."); font-size: Theme.font-small; color: Theme.text-muted; vertical-alignment: center; wrap: word-wrap; min-width: 0px; horizontal-stretch: 1; }
+                    }
+                    if root.chat.status == ChatStatus.connected && (root.chat.models.length == 0 || root.chat.limited): HorizontalLayout {
+                        alignment: start;
+                        ActionButton { text: @tr("Check available models"); enabled: !root.chat.busy; clicked => { root.action(ChatCommand.models, 0); } }
+                    }
+                    if root.signed-in: HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        ActionButton { text: @tr("Change account"); enabled: !root.chat.busy; clicked => { root.action(ChatCommand.switch-account, 0); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        ActionButton { text: @tr("Disconnect"); variant: ButtonVariant.danger; enabled: !root.chat.busy; clicked => { root.action(ChatCommand.disconnect, 0); } }
+                    }
+                    if !root.sign-in-pending && root.chat.saved.length > 0: VerticalLayout {
+                        spacing: Theme.space-medium;
+                        TermSelector { model: root.chat.saved; selected-index: root.chat.saved-index; min-width: 0px; accessible-label: @tr("Saved ChatGPT account"); enabled: !root.chat.busy; selected => { root.action(ChatCommand.pick-account, self.current-index); } }
+                        HorizontalLayout {
+                            alignment: start;
+                            ActionButton { text: @tr("Connect saved account"); enabled: !root.chat.busy; clicked => { root.action(ChatCommand.connect-saved, 0); } }
+                        }
+                    }
+                    if root.chat.notice != "": StatusBanner { message: root.chat.notice; tone: root.chat.notice-error ? Tone.warning : Tone.info; }
+                    Divider {}
+                    Text { text: @tr("Signing in and allowing ChatGPT plan usage are separate choices. Local timetable work needs no account."); color: Theme.text-muted; wrap: word-wrap; font-size: Theme.font-small; }
+                }
+            }
+            Panel {
+                width: (body.width - Theme.space-md) / 2;
+                VerticalLayout {
+                    alignment: start;
+                    padding: Theme.panel-padding;
+                    spacing: Theme.space-md;
+                    SectionHeader {
+                        title: @tr("MCP (external agents)");
+                        Badge { text: root.mcp-on ? @tr("On") : @tr("Off"); tone: root.mcp-on ? Tone.success : Tone.neutral; }
+                    }
+                    Text { text: @tr("Connect Claude Code or Codex to selected data in this workspace."); color: Theme.text-muted; wrap: word-wrap; }
+                    HorizontalLayout {
+                        alignment: start;
+                        ActionButton { text: @tr("Open MCP settings"); enabled: root.workspace-open; clicked => { root.open-mcp(); } }
+                    }
+                }
+            }
+        }
+        StatusBanner {
+            message: @tr("Auler asks before sending any workspace data to ChatGPT.");
+            if !root.workspace-open || root.chat.limited || root.chat.status == ChatStatus.plan-unavailable: VerticalLayout {
+                alignment: center;
+                ActionButton { text: @tr("Continue without AI"); variant: ButtonVariant.subtle; clicked => { root.workspaces(); } }
+            }
+        }
+    }
+}
+
+export component ChatWelcome inherits FocusScope {
+    callback action(ChatCommand, int);
+    accessible-role: groupbox;
+    accessible-label: @tr("You're using your ChatGPT plan");
+    key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
+        if event.text == Key.Escape { root.action(ChatCommand.got-it, 0); return accept; }
+        if event.text == Key.Tab || event.text == Key.Backtab {
+            if usage.has-focus { done.focus(); } else { usage.focus(); }
+            return accept;
+        }
+        return reject;
+    }
+    Rectangle { background: Theme.scrim; }
+    TouchArea { }
+    Panel {
+        width: min(560px, parent.width - 44px);
+        height: contents.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.radius-lg;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: Theme.shadow-modal;
+        contents := VerticalLayout {
+            padding: Theme.space-xl;
+            spacing: Theme.space-large;
+            HorizontalLayout {
+                spacing: Theme.space-medium;
+                Icon { width: 24px; text: Icons.success; color: Theme.success; }
+                Text { text: @tr("You're using your ChatGPT plan"); font-size: Theme.font-dialog; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+            }
+            Text {
+                text: @tr("Eligible AI requests use your ChatGPT plan allowance or available credits. Manage app access and usage in ChatGPT settings.");
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+            Divider {}
+            HorizontalLayout {
+                spacing: Theme.space-medium;
+                usage := ActionButton { text: @tr("Manage usage"); variant: ButtonVariant.subtle; clicked => { root.action(ChatCommand.manage-usage, 0); } }
+                Rectangle { horizontal-stretch: 1; }
+                done := ActionButton { text: @tr("Got it"); primary: true; init => { self.focus(); } clicked => { root.action(ChatCommand.got-it, 0); } }
+            }
+        }
+    }
+}

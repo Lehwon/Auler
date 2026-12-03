@@ -4,6 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
@@ -45,9 +46,25 @@ pub(crate) struct Export {
     replacement: Option<Destination>,
     saved: Option<(PathBuf, bool)>,
     error: Option<OutputError>,
-    job: Option<Receiver<Result<Finished, OutputError>>>,
+    job: Option<Job>,
+    cancelled: bool,
     timer: Timer,
     resize_timer: Timer,
+}
+
+#[cfg(windows)]
+impl Export {
+    pub(crate) fn ai_snapshot(
+        &self,
+        handover: bool,
+    ) -> Option<(Arc<Snapshot>, View, BTreeSet<ConstraintId>)> {
+        let snapshot = self.snapshot.as_ref()?.clone();
+        if handover {
+            Some((snapshot, View::All, self.conditions.clone()))
+        } else {
+            Some((snapshot, self.target, BTreeSet::new()))
+        }
+    }
 }
 
 struct Destination {
@@ -71,6 +88,25 @@ enum Finished {
         pages: usize,
     },
     Saved(PathBuf, bool),
+    Cancelled,
+}
+
+struct Job {
+    receiver: Receiver<Result<Finished, OutputError>>,
+    signal: Arc<AtomicU8>,
+    preview: bool,
+}
+
+const ACTIVE: u8 = 0;
+const CANCELLED: u8 = 1;
+const COMMITTING: u8 = 2;
+
+impl Job {
+    fn cancel(&self) {
+        let _ =
+            self.signal
+                .compare_exchange(ACTIVE, CANCELLED, Ordering::Relaxed, Ordering::Relaxed);
+    }
 }
 
 #[derive(Debug)]
@@ -119,6 +155,11 @@ pub(crate) fn bind(ui: &AppWindow, state: &Rc<RefCell<Session>>) {
         session.export.clear_preview();
         session.export.resize_timer.stop();
         session.export.replacement = None;
+        if let Some(job) = &session.export.job
+            && job.preview
+        {
+            job.cancel();
+        }
         render(&ui, &session.export);
     });
     let (weak, context) = (ui.as_weak(), state.clone());
@@ -167,7 +208,11 @@ pub(crate) fn bind(ui: &AppWindow, state: &Rc<RefCell<Session>>) {
         let Some(ui) = weak.upgrade() else { return };
         let mut session = state.borrow_mut();
         let export = &mut session.export;
-        if export.job.is_some() {
+        if let Some(job) = &export.job {
+            if action == ExportCommand::Cancel {
+                job.cancel();
+                render(&ui, export);
+            }
             return;
         }
         if export.replacement.is_some()
@@ -289,6 +334,7 @@ fn command(
 ) -> Result<(), OutputError> {
     use ExportCommand::*;
     export.error = None;
+    export.cancelled = false;
     let selection = usize::try_from(index).ok();
     match action {
         Tab => {
@@ -505,6 +551,9 @@ impl Export {
             return Ok(());
         };
         let (sender, receiver) = mpsc::channel();
+        let signal = Arc::new(AtomicU8::new(ACTIVE));
+        let worker_signal = signal.clone();
+        let is_preview = page.is_some();
         let mode = self.mode;
         let profile = self.school_profile.clone();
         let excel = self.excel;
@@ -545,45 +594,61 @@ impl Export {
                                 .map_err(OutputError::Detail),
                         }
                     };
-                    bytes
-                        .and_then(|bytes| save(&out, &bytes).map_err(OutputError::from))
-                        .map(|()| Finished::Saved(out.path, mode == Mode::Timetable && !excel))
+                    bytes.and_then(|bytes| {
+                        if save(&out, &bytes, &worker_signal)? {
+                            Ok(Finished::Saved(out.path, mode == Mode::Timetable && !excel))
+                        } else {
+                            Ok(Finished::Cancelled)
+                        }
+                    })
                 } else if let Some(page) = page {
                     let preview = pdf::Preview {
                         index: page,
                         width: preview_width,
                     };
-                    pdf::timetable(&snapshot, &options, Some(preview))
+                    pdf::timetable_preview(&snapshot, &options, preview)
                         .map_err(OutputError::Detail)
-                        .and_then(|output| {
-                            let png = output.preview.ok_or(OutputError::InvalidPreview)?;
-                            Ok(Finished::Preview {
-                                png,
-                                page,
-                                pages: output.pages,
-                            })
-                        })
+                        .map(|(png, pages)| Finished::Preview { png, page, pages })
                 } else {
                     Err(OutputError::WorkerStopped)
                 };
                 let _ = sender.send(result);
             })
             .map_err(OutputError::from)?;
-        self.job = Some(receiver);
+        self.job = Some(Job {
+            receiver,
+            signal,
+            preview: is_preview,
+        });
         Ok(())
     }
 
     fn poll(&mut self) -> bool {
-        let Some(receiver) = &self.job else {
+        let Some(job) = &self.job else {
             self.timer.stop();
             return false;
         };
-        match receiver.try_recv() {
+        let result = match job.receiver.try_recv() {
             Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => self.error = Some(OutputError::WorkerStopped),
-            Ok(Err(error)) => self.error = Some(error),
-            Ok(Ok(Finished::Saved(path, pdf))) => self.saved = Some((path, pdf)),
-            Ok(Ok(Finished::Preview { png, page, pages })) => {
+            Err(TryRecvError::Disconnected) => Err(OutputError::WorkerStopped),
+            Ok(result) => result,
+        };
+        let cancelled = job.signal.load(Ordering::Relaxed) == CANCELLED;
+        let preview_job = job.preview;
+        match if cancelled {
+            Ok(Finished::Cancelled)
+        } else {
+            result
+        } {
+            Err(error) => self.error = Some(error),
+            Ok(Finished::Cancelled) => {
+                self.cancelled = true;
+                if preview_job {
+                    self.clear_preview();
+                }
+            }
+            Ok(Finished::Saved(path, pdf)) => self.saved = Some((path, pdf)),
+            Ok(Finished::Preview { png, page, pages }) => {
                 match Image::load_from_data(&png, Some("png")) {
                     Ok(preview) => {
                         self.preview = preview;
@@ -621,7 +686,10 @@ fn destination(path: PathBuf, extension: &'static str) -> Result<Destination, Ou
     })
 }
 
-fn save(out: &Destination, bytes: &[u8]) -> io::Result<()> {
+fn save(out: &Destination, bytes: &[u8], signal: &AtomicU8) -> io::Result<bool> {
+    if signal.load(Ordering::Relaxed) == CANCELLED {
+        return Ok(false);
+    }
     let directory = out
         .path
         .parent()
@@ -630,13 +698,19 @@ fn save(out: &Destination, bytes: &[u8]) -> io::Result<()> {
     let mut stage = tempfile::NamedTempFile::new_in(directory)?;
     stage.write_all(bytes)?;
     stage.as_file().sync_all()?;
+    if signal
+        .compare_exchange(ACTIVE, COMMITTING, Ordering::Relaxed, Ordering::Relaxed)
+        .is_err()
+    {
+        return Ok(false);
+    }
     if out.replace {
         stage.persist(&out.path)
     } else {
         stage.persist_noclobber(&out.path)
     }
     .map_err(|error| error.error)?;
-    Ok(())
+    Ok(true)
 }
 
 fn render(ui: &AppWindow, export: &Export) {
@@ -645,6 +719,10 @@ fn render(ui: &AppWindow, export: &Export) {
     let interface = shell_language(ui);
     let targets = export.targets();
     let snapshot = export.snapshot.as_deref();
+    let phase = export
+        .job
+        .as_ref()
+        .map(|job| job.signal.load(Ordering::Relaxed));
     let mut view = ExportView {
         tab: export.mode as i32,
         format: i32::from(export.excel),
@@ -657,6 +735,9 @@ fn render(ui: &AppWindow, export: &Export) {
         room: export.fields.room,
         ready: snapshot.is_some(),
         busy: export.job.is_some(),
+        can_cancel: phase == Some(ACTIVE),
+        cancelling: phase == Some(CANCELLED),
+        cancelled: export.cancelled,
         empty: export.empty(),
         preview: export.preview.clone(),
         page_index: export.page as i32,
@@ -814,7 +895,10 @@ fn shell_language(ui: &AppWindow) -> Language {
 
 #[cfg(test)]
 mod tests {
-    use super::{destination, save};
+    use super::{ACTIVE, CANCELLED, COMMITTING, Job, destination, save};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU8, Ordering};
+    use std::sync::mpsc;
 
     #[test]
     fn saving_a_new_output_preserves_a_file_created_after_selection() {
@@ -822,11 +906,35 @@ mod tests {
         let path = directory.path().join("timetable.pdf");
         let new = destination(path.clone(), "pdf").unwrap();
         std::fs::write(&path, b"existing").unwrap();
-        assert!(save(&new, b"report").is_err());
+        assert!(save(&new, b"report", &AtomicU8::new(ACTIVE)).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"existing");
         let confirmed = destination(path.clone(), "pdf").unwrap();
         assert!(confirmed.replace);
-        save(&confirmed, b"report").unwrap();
+        assert!(save(&confirmed, b"report", &AtomicU8::new(ACTIVE)).unwrap());
         assert_eq!(std::fs::read(path).unwrap(), b"report");
+    }
+
+    #[test]
+    fn cancelling_output_preserves_the_previous_file_and_cannot_interrupt_a_commit() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("timetable.pdf");
+        std::fs::write(&path, b"existing").unwrap();
+        let confirmed = destination(path.clone(), "pdf").unwrap();
+        let (_, receiver) = mpsc::channel();
+        let job = Job {
+            receiver,
+            signal: Arc::new(AtomicU8::new(ACTIVE)),
+            preview: false,
+        };
+        job.cancel();
+        assert_eq!(job.signal.load(Ordering::Relaxed), CANCELLED);
+        assert!(!save(&confirmed, b"report", &job.signal).unwrap());
+        assert_eq!(std::fs::read(&path).unwrap(), b"existing");
+        assert_eq!(directory.path().read_dir().unwrap().count(), 1);
+
+        assert!(save(&confirmed, b"report", &AtomicU8::new(ACTIVE)).unwrap());
+        job.signal.store(COMMITTING, Ordering::Relaxed);
+        job.cancel();
+        assert_eq!(job.signal.load(Ordering::Relaxed), COMMITTING);
     }
 }

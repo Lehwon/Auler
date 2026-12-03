@@ -1,0 +1,400 @@
+import { CheckBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { ActionButton, ButtonVariant, Divider, StatusBanner, TermSelector } from "components.slint";
+import { ChatCommand, ChatStatus, ChatView } from "chatgpt.slint";
+import { Labels } from "labels.slint";
+import { FocusRing, IconButton, Icons, Panel, Theme, Tone } from "theme.slint";
+
+export enum AssistantCommand { load, toggle, close, launch, open, open-message-draft, retain, settings, edit, attach, remove, send, cancel }
+export struct AiHistoryCard { title: string, details: string, time: string, source: string, review: bool }
+export struct AiMessage { prompt: string, reply: string, attachments: string, has-review: bool, current-term: bool }
+export struct AssistantView {
+    retain: bool, retention-ready: bool, error: bool, prompt-too-long: bool,
+    cards: [AiHistoryCard], messages: [AiMessage], attachments: [string],
+    can-attach: bool, pending: bool, composer-error: string,
+}
+
+export component AiHistorySettings inherits VerticalLayout {
+    in property <AssistantView> view;
+    callback retain(bool);
+    spacing: Theme.space-small;
+    CheckBox {
+        text: @tr("Keep AI history in this workspace"); checked: root.view.retain; enabled: root.view.retention-ready && !root.view.pending;
+        toggled => { root.retain(self.checked); }
+    }
+    Text { text: @tr("Keeps up to 12 exchanges and results. Turn off to clear this workspace’s AI history. Review drafts and backups are kept."); font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+    if root.view.error: StatusBanner { message: @tr("Could not load or update AI history in this workspace."); tone: Tone.warning; }
+}
+
+component PromptTemplate inherits FocusScope {
+    in property <string> title;
+    in property <bool> selected;
+    callback clicked();
+    property <bool> keyboard-focus;
+    height: 38px;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-description: root.selected ? @tr("Selected task") : "";
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { root.keyboard-focus = false; }
+    key-pressed(event) => {
+        if root.enabled && !Theme.ime-composing && (event.text == Key.Return || event.text == Key.Space) {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: root.selected ? Theme.action : touch.has-hover ? Theme.border-strong : Theme.border;
+        background: root.selected ? Theme.action-soft : touch.has-hover ? Theme.surface-hover : Theme.surface;
+        HorizontalLayout {
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
+            spacing: Theme.space-medium;
+            Text { text: root.title; color: root.enabled ? Theme.text : Theme.text-muted; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+            Text { text: root.selected ? "✓" : "+"; color: Theme.action; font-size: Theme.font-section; font-weight: 700; vertical-alignment: center; accessible-role: none; }
+        }
+        if root.keyboard-focus: FocusRing {
+            x: -2px;
+            y: -2px;
+            width: root.width + 4px;
+            height: root.height + 4px;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ConversationTurn inherits VerticalLayout {
+    in property <AiMessage> message;
+    in property <bool> busy;
+    callback open-draft();
+    spacing: Theme.space-md;
+
+    HorizontalLayout {
+        padding-left: Theme.space-xl;
+        Panel {
+            border-radius: Theme.radius-lg;
+            background: Theme.action-soft;
+            border-color: Theme.high-contrast ? Theme.border : Theme.action-border;
+            VerticalLayout {
+                padding: Theme.panel-padding-compact;
+                spacing: Theme.space-small;
+                Text { text: @tr("You"); color: Theme.action; font-size: Theme.font-small; font-weight: 700; }
+                if root.message.prompt != "": Text { text: root.message.prompt; color: Theme.text; wrap: word-wrap; }
+                if root.message.attachments != "": Text { text: root.message.attachments; color: Theme.text-muted; wrap: char-wrap; font-size: Theme.font-small; }
+            }
+        }
+    }
+    if root.message.reply != "": VerticalLayout {
+        padding-left: Theme.space-small;
+        padding-right: Theme.space-xl;
+        spacing: Theme.space-medium;
+        Text { text: "ChatGPT"; color: Theme.action; font-size: Theme.font-small; font-weight: 700; }
+        Text { text: root.message.reply; color: Theme.text; wrap: word-wrap; }
+        if root.message.has-review: StatusBanner {
+            message: root.message.current-term ? @tr("Draft saved to Review") : @tr("Switch to this draft’s semester to open it.");
+            tone: root.message.current-term ? Tone.success : Tone.info;
+        }
+        if root.message.has-review && root.message.current-term: HorizontalLayout {
+            alignment: start;
+            ActionButton {
+                text: @tr("Open review draft");
+                enabled: !root.busy;
+                clicked => { root.open-draft(); }
+            }
+        }
+    }
+}
+
+export component AiAssistant inherits FocusScope {
+    in property <AssistantView> view;
+    in property <ChatView> chat;
+    in property <string> project;
+    in property <string> term;
+    in property <string> selection;
+    in property <string> meeting-key;
+    in property <int> page;
+    in property <bool> editable-term;
+    in property <bool> has-meeting;
+    in property <bool> placed;
+    in property <bool> locked;
+    in property <bool> finalized;
+    in property <bool> busy;
+    in-out property <string> prompt;
+    callback action(AssistantCommand, int, string);
+    callback connection(ChatCommand, int);
+    in-out property <int> chosen: -1;
+    property <bool> include-meeting: false;
+    changed meeting-key => { root.include-meeting = false; }
+    changed term => { root.include-meeting = false; }
+    property <bool> show-templates;
+    property <bool> blank: root.view.messages.length == 0;
+    property <bool> on-timetable: root.page == 3;
+    property <bool> on-export: root.page == 5;
+    property <bool> connected: root.chat.status == ChatStatus.connected;
+
+    pure function available(task: int) -> bool {
+        return task == 0 || (task == 1 && root.editable-term)
+            || (task == 2 && root.on-timetable && root.has-meeting && root.placed)
+            || (task == 3 && root.on-timetable && root.has-meeting && !root.locked && root.editable-term)
+            || ((task == 4 || task == 5) && root.finalized);
+    }
+    function fill(task: int, value: string) {
+        root.chosen = task;
+        root.prompt = value;
+        root.action(AssistantCommand.edit, 0, value);
+        if root.show-templates && !root.blank {
+            root.show-templates = false;
+            scroll.content-y = min(0px, scroll.visible-height - scroll.content-height);
+        }
+        composer.focus();
+    }
+
+    accessible-role: complementary;
+    accessible-label: @tr("AI assistant");
+    init => { if root.view.pending { close.focus(); } else { composer.focus(); } }
+    key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
+        if event.text == Key.Escape { root.action(AssistantCommand.close, 0, ""); return accept; }
+        return reject;
+    }
+
+    Panel {
+        border-radius: Theme.radius-lg;
+        clip: true;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: Theme.shadow-modal;
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+
+            header := Rectangle {
+                y: 0px;
+                width: parent.width;
+                height: header-content.preferred-height;
+                background: Theme.surface-subtle;
+                header-content := VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    padding: Theme.panel-padding-compact;
+                    spacing: Theme.space-medium;
+                    HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        Image { source: @image-url("assets/spark.svg"); width: 20px; colorize: Theme.action; accessible-role: none; }
+                        Text { text: @tr("AI assistant"); color: Theme.text; font-size: Theme.font-section; font-weight: 700; horizontal-stretch: 1; vertical-alignment: center; }
+                        ActionButton { text: @tr("Settings"); variant: ButtonVariant.subtle; clicked => { root.action(AssistantCommand.settings, 0, ""); } }
+                        close := IconButton { icon: Icons.close; label: @tr("Close"); clicked => { root.action(AssistantCommand.close, 0, ""); } }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-medium;
+                        Text {
+                            text: root.project == "" ? root.term : root.project + "  ·  " + root.term;
+                            font-size: Theme.font-small;
+                            color: Theme.text-muted;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                        if root.connected && root.chat.models.length > 0: TermSelector {
+                            model: root.chat.models;
+                            selected-index: root.chat.model-index;
+                            width: 150px;
+                            accessible-label: @tr("ChatGPT model");
+                            enabled: !root.chat.busy;
+                            selected => { root.connection(ChatCommand.model, self.current-index); }
+                        }
+                        if root.connected && root.chat.models.length == 0 && !root.chat.busy: ActionButton {
+                            text: @tr("Refresh models");
+                            variant: ButtonVariant.subtle;
+                            clicked => { root.connection(ChatCommand.models, 0); }
+                        }
+                    }
+                    if root.on-timetable && root.has-meeting && root.chosen < 0: CheckBox {
+                        text: @tr("Include selected meeting · {0}", root.selection);
+                        checked <=> root.include-meeting;
+                        enabled: !root.view.pending;
+                        accessible-description: @tr("Shares this course, section, weekly meeting, time and room.");
+                    }
+                    if root.selection != "" && (root.chosen >= 0 || !root.on-timetable): Text { text: root.selection; color: Theme.text-muted; font-size: Theme.font-small; overflow: elide; }
+                }
+            }
+            divider := Divider { y: header.height; width: parent.width; }
+
+            template-bar := HorizontalLayout {
+                y: divider.y + divider.height;
+                width: parent.width;
+                height: root.blank ? 0px : self.preferred-height;
+                alignment: start;
+                padding-left: Theme.panel-padding-compact;
+                padding-top: Theme.space-medium;
+                if !root.blank: ActionButton {
+                    text: @tr("Prompt templates");
+                    variant: ButtonVariant.subtle;
+                    checkable: true; checked <=> root.show-templates;
+                    clicked => {
+                        scroll.content-y = root.show-templates ? 0px : min(0px, scroll.visible-height - scroll.content-height);
+                    }
+                }
+            }
+            scroll := ScrollView {
+                y: template-bar.y + template-bar.height;
+                width: parent.width;
+                height: max(0px, footer.y - self.y);
+                content-width: self.visible-width;
+                content-height: max(self.visible-height, feed.preferred-height);
+                changed content-height => {
+                    if !root.show-templates && root.view.messages.length > 0 {
+                        self.content-y = min(0px, self.visible-height - self.content-height);
+                    }
+                }
+                init => { self.content-y = min(0px, self.visible-height - self.content-height); }
+
+                feed := VerticalLayout {
+                    width: scroll.visible-width - Theme.scrollbar-gutter;
+                    height: self.preferred-height;
+                    y: root.blank ? max(0px, (scroll.visible-height - self.height) / 2) : 0px;
+                    padding: Theme.panel-padding-compact;
+                    spacing: Theme.space-md;
+
+                    if root.blank || root.show-templates: VerticalLayout {
+                        spacing: Theme.space-medium;
+                        if root.blank: HorizontalLayout {
+                            alignment: center;
+                            Image { source: @image-url("assets/spark.svg"); width: 28px; height: 28px; colorize: Theme.action; accessible-role: none; }
+                        }
+                        if root.blank: Text { text: @tr("What are you working on?"); color: Theme.text; font-size: Theme.font-dialog; font-weight: 700; horizontal-alignment: center; }
+                        if root.blank: Text { text: @tr("Choose a prompt to get started."); font-size: Theme.font-small; color: Theme.text-muted; horizontal-alignment: center; }
+                        if root.on-timetable && root.available(2): PromptTemplate { title: Labels.ai-explain-title; selected: root.chosen == 2; enabled: !root.view.pending && root.view.attachments.length == 0; clicked => { root.fill(2, @tr("Explain the selected meeting’s timetable conflicts and their causes.")); } }
+                        if root.on-timetable && root.available(3): PromptTemplate { title: Labels.ai-alternatives-title; selected: root.chosen == 3; enabled: !root.view.pending && root.view.attachments.length == 0; clicked => { root.fill(3, @tr("Suggest alternative times and rooms for the selected meeting.")); } }
+                        if root.on-export && root.finalized: PromptTemplate { title: Labels.ai-notice-title; selected: root.chosen == 4; enabled: !root.view.pending && root.view.attachments.length == 0; clicked => { root.fill(4, @tr("Draft a short announcement based on the finalized timetable.")); } }
+                        if root.on-export && root.finalized: PromptTemplate { title: Labels.ai-handover-title; selected: root.chosen == 5; enabled: !root.view.pending && root.view.attachments.length == 0; clicked => { root.fill(5, @tr("Draft a handover memo from the finalized timetable.")); } }
+                        if !root.on-export && !root.on-timetable: PromptTemplate { title: Labels.workbook-ai-review; selected: root.chosen == 0; enabled: !root.view.pending && root.view.attachments.length == 0; clicked => { root.fill(0, @tr("Convert the workbook’s course and room information into an Auler import draft.")); } }
+                        if !root.on-export && root.editable-term: PromptTemplate { title: Labels.ai-memo-title; selected: root.chosen == 1; enabled: !root.view.pending && root.view.attachments.length == 0; clicked => { root.fill(1, @tr("Turn the scheduling requests in my notes into draft constraints.")); } }
+                        PromptTemplate { title: @tr("Summarize an attachment"); enabled: !root.view.pending; clicked => { root.fill(-1, @tr("Summarize the attached material and list the scheduling details I should check.")); } }
+                    }
+                    if root.view.cards.length > 0 && (root.blank || root.show-templates): Divider {}
+                    if root.view.cards.length > 0: Text { text: @tr("Recent results"); font-size: Theme.font-small; color: Theme.text-muted; font-weight: 700; }
+                    for card[index] in root.view.cards: Panel {
+                        VerticalLayout {
+                            padding: Theme.panel-padding-compact;
+                            spacing: Theme.space-small;
+                            Text { text: card.title; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+                            Text { text: card.details; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                            if card.source != "": Text { text: card.source; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                            Text { text: card.time; color: Theme.text-subtle; font-size: Theme.font-small; }
+                            HorizontalLayout {
+                                alignment: start;
+                                ActionButton { text: card.review ? @tr("Open review draft") : @tr("Open result"); enabled: !root.busy && !root.view.pending; clicked => { root.action(AssistantCommand.open, index, ""); } }
+                            }
+                        }
+                    }
+                    if root.view.cards.length > 0 && root.view.messages.length > 0: Divider {}
+                    for message[index] in root.view.messages: ConversationTurn {
+                        message: message;
+                        busy: root.busy || root.view.pending;
+                        open-draft => { root.action(AssistantCommand.open-message-draft, index, ""); }
+                    }
+                }
+            }
+
+            footer := VerticalLayout {
+                y: parent.height - self.height;
+                width: parent.width;
+                height: self.preferred-height;
+                padding-left: Theme.panel-padding-compact;
+                padding-right: Theme.panel-padding-compact;
+                padding-bottom: Theme.panel-padding-compact;
+                spacing: Theme.space-medium;
+                Divider {}
+                if root.chat.busy: StatusBanner { message: root.chat.busy-message; }
+                if !root.chat.busy && root.chat.notice-error: StatusBanner { message: root.chat.notice; tone: Tone.warning; }
+                if !root.chat.busy && !root.connected && !root.chat.notice-error: Text {
+                    text: @tr("Connect ChatGPT in Settings to send messages.");
+                    color: Theme.text-muted;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+                if root.view.error: StatusBanner { message: @tr("Could not load or update AI history in this workspace."); tone: Tone.warning; }
+                if root.view.composer-error != "": StatusBanner { message: root.view.composer-error; tone: Tone.warning; }
+                if root.view.prompt-too-long: StatusBanner { message: @tr("Shorten the request before previewing it."); tone: Tone.warning; }
+                Panel {
+                    border-radius: Theme.radius;
+                    background: Theme.surface-subtle;
+                    VerticalLayout {
+                        padding: Theme.space-medium;
+                        spacing: Theme.space-medium;
+                        if !root.view.pending: VerticalLayout {
+                            spacing: Theme.space-small;
+                            for name[index] in root.view.attachments: HorizontalLayout {
+                                spacing: Theme.space-medium;
+                                Text { text: name; color: Theme.text; font-size: Theme.font-small; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                                ActionButton { text: @tr("Remove"); variant: ButtonVariant.subtle; accessible-label: @tr("Remove {0}", name); clicked => { root.action(AssistantCommand.remove, index, ""); } }
+                            }
+                        }
+                        composer := TextEdit {
+                            height: 66px;
+                            text <=> root.prompt;
+                            enabled: !root.view.pending;
+                            wrap: word-wrap;
+                            placeholder-text: @tr("Message this workspace’s assistant…");
+                            accessible-label: @tr("Message this workspace’s assistant…");
+                            edited(value) => { root.action(AssistantCommand.edit, 0, value); }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-medium;
+                            if root.chosen < 0: ActionButton {
+                                text: @tr("Attach");
+                                variant: ButtonVariant.subtle;
+                                accessible-label: @tr("Attach files or photos");
+                                accessible-description: @tr("Up to 3 attachments, 10 MB total.");
+                                enabled: root.view.can-attach;
+                                clicked => { root.action(AssistantCommand.attach, 0, ""); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.chosen >= 0 && !root.view.pending: ActionButton {
+                                text: @tr("Use general chat");
+                                variant: ButtonVariant.subtle;
+                                clicked => { root.chosen = -1; composer.focus(); }
+                            }
+                            if root.chosen >= 0 && !root.view.pending: ActionButton {
+                                text: @tr("Preview task data");
+                                primary: true;
+                                enabled: root.available(root.chosen) && root.prompt != "" && !root.busy && root.view.attachments.length == 0;
+                                clicked => { root.action(AssistantCommand.launch, root.chosen, root.prompt); }
+                            }
+                            if root.view.pending: ActionButton {
+                                text: @tr("Cancel request");
+                                clicked => { root.action(AssistantCommand.cancel, 0, ""); }
+                            }
+                            if !root.view.pending && root.chosen < 0: ActionButton {
+                                text: @tr("Send");
+                                primary: true;
+                                enabled: root.connected && !root.chat.busy && !root.chat.limited && !root.busy && root.chat.models.length > 0
+                                    && (root.prompt != "" || root.view.attachments.length > 0);
+                                clicked => { root.action(AssistantCommand.send, root.on-timetable && root.has-meeting && root.include-meeting ? 1 : 0, root.prompt); }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: root.chosen >= 0 ? @tr("Review the task data before sending it to ChatGPT.")
+                        : root.include-meeting && root.on-timetable && root.has-meeting ? @tr("Includes the selected course, section, weekly meeting, time and room along with the calendar, chat and attachments.")
+                        : @tr("Sends the current semester calendar, this workspace’s chat and selected attachments to ChatGPT.");
+                    color: Theme.text-subtle;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

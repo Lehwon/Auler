@@ -2,13 +2,18 @@
 //!
 //! 화면(Slint)과 상태를 연결한다. 실행 파일(`main.rs`)과 UI 테스트가 같은 `init`을 쓴다.
 
+mod accessibility;
 mod backup;
 pub mod bench;
 mod catalog;
+#[cfg(windows)]
+mod chatgpt;
 mod constraints;
 mod export;
 mod file_dialog;
 mod import;
+#[cfg(windows)]
+mod mcp;
 pub mod placement;
 mod review_screen;
 pub mod sample;
@@ -205,12 +210,14 @@ pub(crate) fn init_shell(ui: &AppWindow, language: usize) {
         open_url(&url);
     });
     set_shell_language(ui, language);
+    accessibility::refresh_palette(ui);
 }
 
 pub(crate) fn set_shell_language(ui: &AppWindow, index: usize) {
     let index = index.min(LANGUAGES.len() - 1);
     // "en"은 원문(영어)을 고른다. 번역이 빠진 문구는 원문으로 남는다.
     let _ = slint::select_bundled_translation(LANGUAGES[index]);
+    ui.global::<Theme>().set_korean(index == 0);
     ui.set_language_index(index as i32);
 }
 

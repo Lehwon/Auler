@@ -7,9 +7,12 @@ use auler_domain::model::*;
 use auler_domain::resolve::resolve;
 use auler_domain::time::{ClockTime, Period, PeriodTable, Weekday};
 use auler_engine::{Evaluator, Level};
-use auler_store::{ChangeMeta, FinalizationChecks, Origin, StoreError, TermSummary, Workspace};
+use auler_store::{
+    ChangeMeta, ChangeRecord, FinalizationChecks, Origin, ReviewOverview, StoreError, TermSummary,
+    Workspace,
+};
 use chrono::{DateTime, Datelike, Local, Utc};
-use slint::{ComponentHandle, ModelRc, SharedString, StandardListViewItem, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, StandardListViewItem, VecModel};
 
 use crate::file_dialog::{FileDialog, choose};
 use crate::{AppWindow, HomeStats, Labels, SetupFields};
@@ -23,8 +26,26 @@ pub(crate) struct Session {
     pub(crate) revision: u64,
     pub(crate) catalog: crate::catalog::Catalog,
     pub(crate) import: crate::import::ImportState,
+    pub(crate) workbook_reader: crate::import::WorkbookReader,
     pub(crate) constraints: crate::constraints::Constraints,
     pub(crate) backup: crate::backup::BackupState,
+    #[cfg(windows)]
+    pub(crate) mcp: crate::mcp::McpState,
+    #[cfg(windows)]
+    pub(crate) chat: crate::chatgpt::ChatState,
+    #[cfg(windows)]
+    pub(crate) scope: crate::chatgpt::scope::ScopeState,
+    #[cfg(windows)]
+    pub(crate) ai_task: crate::chatgpt::tasks::TaskState,
+    #[cfg(windows)]
+    pub(crate) assistant: crate::chatgpt::assistant::AssistantState,
+    #[cfg(windows)]
+    pub(crate) assistant_project: Option<crate::chatgpt::assistant::ProjectKey>,
+    #[cfg(windows)]
+    pub(crate) assistants: std::collections::HashMap<
+        crate::chatgpt::assistant::ProjectKey,
+        crate::chatgpt::assistant::AssistantState,
+    >,
     pub(crate) export: crate::export::Export,
     pub(crate) workbench: crate::workbench::Workbench,
     pub(crate) review_screen: crate::review_screen::ReviewScreen,
@@ -40,8 +61,8 @@ struct View {
     term: Option<TermData>,
     revision: u64,
     last_finalized: Option<auler_store::FinalizedInfo>,
-    changes: Vec<auler_store::ChangeRecord>,
-    reviews: Vec<auler_store::ReviewOverview>,
+    changes: Vec<ChangeRecord>,
+    reviews: Vec<ReviewOverview>,
 }
 
 impl View {
@@ -54,11 +75,7 @@ impl View {
                 .into_iter()
                 .max_by_key(|record| record.version);
             let changes = workspace.history_for_term(key, 16)?;
-            let reviews = workspace
-                .reviews()?
-                .into_iter()
-                .filter(|record| record.term == key)
-                .collect();
+            let reviews = reviews_for(workspace, key)?;
             (finalized, changes, reviews)
         } else {
             (None, Vec::new(), Vec::new())
@@ -120,6 +137,16 @@ pub fn init(ui: &AppWindow, language: usize, initial_workspace: Option<&Path>) {
     crate::import::bind(ui, &state);
     crate::constraints::bind(ui, &state);
     crate::backup::bind(ui, &state);
+    #[cfg(windows)]
+    crate::mcp::bind(ui, &state);
+    #[cfg(windows)]
+    crate::chatgpt::bind(ui, &state);
+    #[cfg(windows)]
+    crate::chatgpt::scope::bind(ui, &state);
+    #[cfg(windows)]
+    crate::chatgpt::tasks::bind(ui, &state);
+    #[cfg(windows)]
+    crate::chatgpt::assistant::bind(ui, &state);
     crate::export::bind(ui, &state);
     crate::workbench::bind(ui, &state);
     crate::review_screen::bind(ui, &state);
@@ -205,7 +232,9 @@ pub fn init(ui: &AppWindow, language: usize, initial_workspace: Option<&Path>) {
                 );
                 return Err(error);
             }
-            ui.set_page(0);
+            if !matches!(ui.get_page(), 6 | 9 | 10) {
+                ui.set_page(0);
+            }
             ui.set_home_filter(0);
             ui.set_selected(-1);
             Ok(())
@@ -310,7 +339,24 @@ pub(crate) fn activate(
     example: bool,
 ) -> auler_store::Result<()> {
     let view = View::load(&workspace, None)?;
+    #[cfg(windows)]
+    {
+        session.mcp = crate::mcp::McpState::default();
+        crate::chatgpt::cancel_request(&mut session.chat);
+        session.scope = crate::chatgpt::scope::ScopeState::default();
+        session.ai_task = crate::chatgpt::tasks::TaskState::default();
+        crate::chatgpt::assistant::activate(ui, session, &workspace);
+    }
     session.workspace = Some(workspace);
+    ui.set_project_name(
+        session
+            .workspace
+            .as_ref()
+            .and_then(|workspace| workspace.path().file_stem())
+            .map_or_else(SharedString::default, |name| {
+                name.to_string_lossy().as_ref().into()
+            }),
+    );
     session.backup = crate::backup::BackupState::default();
     session.catalog = crate::catalog::Catalog::default();
     session.import = crate::import::ImportState::default();
@@ -334,7 +380,33 @@ pub(crate) fn refresh(ui: &AppWindow, session: &mut Session, key: Option<TermKey
         render(ui, session, view);
     } else {
         crate::backup::render(ui, session);
+        #[cfg(windows)]
+        crate::chatgpt::render(ui, &session.chat);
     }
+    Ok(())
+}
+
+pub(crate) fn reviews_for(
+    workspace: &Workspace,
+    key: TermKey,
+) -> auler_store::Result<Vec<ReviewOverview>> {
+    Ok(workspace
+        .reviews()?
+        .into_iter()
+        .filter(|review| review.term == key)
+        .collect())
+}
+
+#[cfg(windows)]
+pub(crate) fn refresh_reviews(ui: &AppWindow, session: &mut Session) -> auler_store::Result<()> {
+    let (Some(workspace), Some(key)) = (&session.workspace, session.key) else {
+        return Ok(());
+    };
+    let reviews = reviews_for(workspace, key)?;
+    let changes = workspace.history_for_term(key, 16)?;
+    render_recent_work(ui, session, &reviews, changes, session.revision);
+    session.mcp.receive_reviews(&reviews);
+    crate::review_screen::reload_queue(ui, session, reviews);
     Ok(())
 }
 
@@ -343,6 +415,24 @@ fn render(ui: &AppWindow, session: &mut Session, view: View) {
     let term_label =
         |key: TermKey| labels.invoke_academic_term(i32::from(key.year), season_index(key.season));
     if session.key != view.term.as_ref().map(|term| term.setup.key) {
+        #[cfg(windows)]
+        session.mcp.scope_changed();
+        #[cfg(windows)]
+        {
+            if !session.assistant.conversation.pending {
+                crate::chatgpt::cancel_request(&mut session.chat);
+            }
+            if ui.get_page() == 10 {
+                crate::chatgpt::tasks::term_changed(session);
+            } else {
+                session.ai_task = crate::chatgpt::tasks::TaskState::default();
+            }
+            if ui.get_page() == 9 {
+                crate::chatgpt::scope::term_changed(session);
+            } else {
+                session.scope = crate::chatgpt::scope::ScopeState::default();
+            }
+        }
         session.catalog = crate::catalog::Catalog::default();
         session.import = crate::import::ImportState::default();
         session.constraints = crate::constraints::Constraints::default();
@@ -352,7 +442,19 @@ fn render(ui: &AppWindow, session: &mut Session, view: View) {
     session.key = view.term.as_ref().map(|term| term.setup.key);
     session.keys = view.terms.iter().map(|term| term.key).collect();
     ui.set_department(view.department.into());
-    ui.set_term_options(model(session.keys.iter().copied().map(term_label)));
+    let term_options = session
+        .keys
+        .iter()
+        .copied()
+        .map(term_label)
+        .collect::<Vec<_>>();
+    if !ui
+        .get_term_options()
+        .iter()
+        .eq(term_options.iter().cloned())
+    {
+        ui.set_term_options(model(term_options));
+    }
     let index = session
         .key
         .and_then(|key| session.keys.iter().position(|candidate| *candidate == key));
@@ -383,6 +485,7 @@ fn render(ui: &AppWindow, session: &mut Session, view: View) {
         let audit = Evaluator::new(data).audit(&data.placements);
         finalization = FinalizationChecks::from_audit(data, &audit);
         stats.sections = count(data.sections.len());
+        stats.meetings = count(data.meetings().count());
         stats.rooms = count(data.rooms.len());
         stats.instructors = count(data.instructors.len());
         stats.pending = count(finalization.pending_constraints);
@@ -404,11 +507,43 @@ fn render(ui: &AppWindow, session: &mut Session, view: View) {
     ui.set_conflict_count(stats.conflicts);
     ui.set_home_stats(stats);
 
+    render_recent_work(ui, session, &view.reviews, view.changes, view.revision);
+    session.data = view.term;
+    session.revision = view.revision;
+    #[cfg(windows)]
+    session.mcp.receive_reviews(&view.reviews);
+    crate::review_screen::reload(ui, session, view.reviews, finalization);
+    crate::catalog::render(ui, session);
+    crate::import::render(ui, session);
+    crate::constraints::render(ui, session);
+    crate::workbench::render(ui, session);
+    crate::export::reload(ui, session);
+    crate::backup::render(ui, session);
+    #[cfg(windows)]
+    crate::mcp::render(ui, session);
+    #[cfg(windows)]
+    crate::chatgpt::render(ui, &session.chat);
+    #[cfg(windows)]
+    crate::chatgpt::scope::render(ui, session);
+    #[cfg(windows)]
+    crate::chatgpt::tasks::render(ui, session);
+    #[cfg(windows)]
+    crate::chatgpt::assistant::render(ui, session);
+}
+
+fn render_recent_work(
+    ui: &AppWindow,
+    session: &mut Session,
+    reviews: &[ReviewOverview],
+    changes: Vec<ChangeRecord>,
+    revision: u64,
+) {
+    let labels = ui.global::<Labels>();
     let mut records = Vec::new();
     let mut open_reviews = 0;
     session.review_ids.clear();
-    for review in &view.reviews {
-        let status = review.status(view.revision);
+    for review in reviews {
+        let status = review.status(revision);
         open_reviews += usize::from(!status.is_complete());
         let (caption, _) = crate::review_screen::status_label(&labels, status);
         session.review_ids.push(review.id);
@@ -424,7 +559,7 @@ fn render(ui: &AppWindow, session: &mut Session, view: View) {
             ),
         ));
     }
-    for change in view.changes {
+    for change in changes {
         let target = match change.origin {
             Origin::Solver => 3,
             Origin::Xlsx | Origin::ChatGpt | Origin::Mcp => 5,
@@ -463,15 +598,6 @@ fn render(ui: &AppWindow, session: &mut Session, view: View) {
     ui.set_review_count(count(open_reviews));
     session.task_targets = records.iter().map(|(_, target, _)| *target).collect();
     ui.set_recent_work(model(records.into_iter().map(|(_, _, row)| row)));
-    session.data = view.term;
-    session.revision = view.revision;
-    crate::review_screen::reload(ui, session, view.reviews, finalization);
-    crate::catalog::render(ui, session);
-    crate::import::render(ui, session);
-    crate::constraints::render(ui, session);
-    crate::workbench::render(ui, session);
-    crate::export::reload(ui, session);
-    crate::backup::render(ui, session);
 }
 
 fn display_data(ui: &AppWindow, data: &TermData, audit: &auler_engine::ScheduleAudit) {
@@ -507,8 +633,7 @@ fn display_data(ui: &AppWindow, data: &TermData, audit: &auler_engine::ScheduleA
     let rows = data.sections.iter().filter_map(|section| {
         let course = data.course(section.course)?;
         let instructor = section
-            .instructors
-            .iter()
+            .teaching_instructors()
             .filter_map(|id| data.instructor(*id))
             .map(|person| person.name.as_str())
             .collect::<Vec<_>>()

@@ -80,8 +80,9 @@ component CourseCard inherits FocusScope {
     property <bool> keyboard-focus;
     property <bool> drag-started;
     property <bool> drag-cancelled;
-    property <color> accent: data.hue == 0 ? #3B6FD1 : data.hue == 1 ? #3E8E5A : data.hue == 2 ? #8A63C7 : #D08A2E;
-    property <color> fill: data.hue == 0 ? #E3ECFA : data.hue == 1 ? #E3F1E7 : data.hue == 2 ? #EEE6F8 : #FCEFD9;
+    property <color> accent: Theme.course-accent(data.hue);
+    property <color> fill: Theme.course-fill(data.hue);
+    property <color> border: Theme.course-border(data.hue);
 
     accessible-role: AccessibleRole.list-item;
     accessible-label: data.title + ", " + data.detail + ", " + (data.slot-label == "" ? Labels.slot(root.day-label, data.start, data.span) : data.slot-label) + (data.locked ? ", " + @tr("Locked") : "");
@@ -101,6 +102,7 @@ component CourseCard inherits FocusScope {
         root.keyboard-focus = false;
     }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Escape && root.dragging) {
             root.drag-cancelled = true;
             root.drag-ended(true);
@@ -133,7 +135,9 @@ component CourseCard inherits FocusScope {
 
     Rectangle {
         background: root.fill;
-        border-radius: 4px;
+        border-width: 1px;
+        border-color: Theme.high-contrast ? Theme.border : touch.has-hover ? root.accent : root.border;
+        border-radius: Theme.radius-sm;
         clip: true;
         opacity: root.dragging ? 0.55 : 1;
 
@@ -143,32 +147,32 @@ component CourseCard inherits FocusScope {
             background: root.accent;
         }
 
-        // 1교시 카드(높이 54px): [제목 … 잠김] / [교원 · 강의실] 두 줄.
-        // 연강 카드: 제목을 다 보이도록 잠김을 셋째 줄에 둔다.
+        // 1교시 카드(높이 54px): 제목은 1행 전체를 쓰고, 잠김 표시는 2행 우측에 배치해 말줄임 충돌을 줄인다.
+        // 연강 카드: 셋째 줄에 잠김 표시를 둔다.
         VerticalLayout {
             alignment: start;
-            padding-left: 10px;
+            padding-left: 9px;
             padding-right: 6px;
             padding-top: 5px;
-            spacing: 1px;
+            spacing: 2px;
+            Text {
+                text: data.title;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+                accessible-role: AccessibleRole.none;
+            }
             HorizontalLayout {
                 spacing: 4px;
                 Text {
-                    text: data.title;
-                    font-weight: 600;
-                    color: Theme.text;
+                    text: data.detail;
+                    font-size: Theme.font-small;
+                    color: Theme.text-muted;
                     overflow: elide;
                     horizontal-stretch: 1;
                     accessible-role: AccessibleRole.none;
                 }
                 if data.locked && data.span <= 1: LockLabel { }
-            }
-            Text {
-                text: data.detail;
-                font-size: Theme.font-small;
-                color: Theme.text-muted;
-                overflow: elide;
-                accessible-role: AccessibleRole.none;
             }
             if data.locked && data.span > 1: LockLabel { }
         }
@@ -176,6 +180,7 @@ component CourseCard inherits FocusScope {
 
     touch := TouchArea {
         enabled: root.enabled;
+        mouse-cursor: pointer;
         pointer-event(event) => {
             if (event.button == PointerEventButton.left) {
                 if (event.kind == PointerEventKind.down) {
@@ -258,15 +263,22 @@ export component TimetableGrid inherits Panel {
         x: 1px;
         y: root.header-h + i * root.row-h;
         width: root.width - 2px;
+        height: root.row-h;
+        background: mod(i, 2) == 1 && !Theme.high-contrast ? Theme.surface-subtle : transparent;
+    }
+    for p[i] in root.periods: Rectangle {
+        x: 1px;
+        y: root.header-h + i * root.row-h;
+        width: root.width - 2px;
         height: p.gap == "" ? 1px : 3px;
-        background: p.gap == "" ? Theme.border : Theme.neutral-soft;
+        background: p.gap == "" ? Theme.border-subtle : Theme.neutral-border;
     }
     for d[i] in root.days: Rectangle {
         x: root.period-w + i * root.col-w;
         y: 1px;
         width: 1px;
         height: root.height - 2px;
-        background: Theme.border;
+        background: Theme.border-subtle;
     }
 
     for p[i] in root.periods: VerticalLayout {
@@ -350,7 +362,17 @@ export component TimetableGrid inherits Panel {
         border-radius: 4px;
         border-width: 2px;
         border-color: root.drag-valid ? Theme.action : Theme.danger;
-        background: root.drag-valid ? #2456A61A : #B423181A;
+        background: Theme.high-contrast ? Theme.surface : root.drag-valid ? #2456A61A : #B423181A;
+        if Theme.high-contrast: Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.drag-valid ? "✓" : "×";
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: Theme.font-title;
+            accessible-label: root.drag-valid ? @tr("Available") : @tr("Not allowed");
+        }
     }
 
     // 머리글 배경: 테두리 안쪽에 두고 위쪽 모서리만 둥글게
@@ -359,9 +381,16 @@ export component TimetableGrid inherits Panel {
         y: root.header-offset + 1px;
         width: root.width - 2px;
         height: root.header-h - 1px;
-        background: #F3F5F8;
+        background: Theme.surface-subtle;
         border-top-left-radius: Theme.radius - 1px;
         border-top-right-radius: Theme.radius - 1px;
+    }
+    Rectangle {
+        x: 1px;
+        y: root.header-offset + root.header-h - 1px;
+        width: root.width - 2px;
+        height: 1px;
+        background: Theme.border;
     }
 
     Text {
@@ -396,15 +425,15 @@ export component UnassignedCard inherits Panel {
     accessible-label: data.title + ", " + data.code + ", " + Labels.students(data.students) + ", " + Labels.periods-left(data.remaining) + ", " + Labels.unassigned-reason(data.reason);
 
     VerticalLayout {
-        padding: 12px;
+        padding: Theme.panel-padding-compact;
         spacing: 6px;
-        Text { text: data.title; font-size: 15px; font-weight: 700; color: Theme.text; accessible-role: AccessibleRole.none; }
+        Text { text: data.title; font-size: Theme.font-subheading; font-weight: 700; color: Theme.text; accessible-role: AccessibleRole.none; }
         Text { text: data.code + " · " + Labels.students(data.students); font-size: Theme.font-small; color: Theme.text-muted; accessible-role: AccessibleRole.none; }
-        Rectangle { height: 1px; background: Theme.border; }
+        Rectangle { height: 1px; background: Theme.border-subtle; }
         Text { text: Labels.periods-left(data.remaining); font-size: Theme.font-small; color: Theme.text-muted; accessible-role: AccessibleRole.none; }
         HorizontalLayout {
             alignment: start;
-            Badge { text: Labels.unassigned-reason(data.reason); tone: Tone.warning; accessible-role: AccessibleRole.none; }
+            Badge { text: Labels.unassigned-reason(data.reason); tone: Tone.warning; wrap-text: true; horizontal-stretch: 1; accessible-role: AccessibleRole.none; }
         }
     }
 }

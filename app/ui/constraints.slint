@@ -1,7 +1,8 @@
 import { CheckBox, ComboBox, LineEdit, ListView, ScrollView, TextEdit } from "std-widgets.slint";
 import { CatalogTab } from "catalog.slint";
-import { ActionButton, FilterBar, PageHeader, SearchField, StatusBanner } from "components.slint";
-import { Badge, FocusRing, Panel, Theme, Tone } from "theme.slint";
+import { ActionButton, ButtonVariant, Divider, FilterBar, FormField, PageHeader, SearchField, SectionHeader, StatusBanner } from "components.slint";
+import { Labels } from "labels.slint";
+import { Badge, FocusRing, IconButton, Icons, Panel, Theme, Tone } from "theme.slint";
 
 export struct ConstraintRow {
     title: string,
@@ -94,6 +95,7 @@ component ConstraintLine inherits FocusScope {
     in property <ConstraintRow> item;
     in property <int> index;
     callback select();
+    property <bool> keyboard-focus;
     height: 54px;
     accessible-role: list-item;
     accessible-label: root.item.title + ", " + root.item.target + ", " + root.item.range;
@@ -103,21 +105,26 @@ component ConstraintLine inherits FocusScope {
     accessible-item-selected: root.item.selected;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.select(); } }
+    focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { root.keyboard-focus = false; }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Return || event.text == Key.Space) { root.select(); return accept; }
         return reject;
     }
     Rectangle {
-        background: root.item.selected ? Theme.action-soft : hit.has-hover ? Theme.bg : Theme.surface;
+        background: root.item.selected ? Theme.action-soft : hit.has-hover ? Theme.surface-hover : Theme.surface;
+        border-width: Theme.high-contrast && root.item.selected ? 2px : 0px;
+        border-color: Theme.focus;
         HorizontalLayout {
-            padding-left: Theme.space-medium;
-            padding-right: Theme.space-medium;
-            spacing: Theme.space-medium;
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
+            spacing: Theme.space-md;
             VerticalLayout {
                 horizontal-stretch: 1.25;
                 alignment: center;
                 spacing: 2px;
-                Text { text: root.item.title; color: Theme.text; overflow: elide; accessible-role: none; }
+                Text { text: root.item.title; color: Theme.text; font-weight: 600; overflow: elide; accessible-role: none; }
                 Text { text: root.item.target; color: Theme.text-muted; overflow: elide; font-size: Theme.font-small; accessible-role: none; }
             }
             VerticalLayout {
@@ -129,7 +136,6 @@ component ConstraintLine inherits FocusScope {
             }
             VerticalLayout {
                 alignment: center;
-                spacing: 2px;
                 horizontal-stretch: 0;
                 Badge {
                     text: root.item.kind == 3 ? @tr("Pending confirmation") : root.item.kind == 1 ? @tr("Hard constraint") : @tr("Soft constraint");
@@ -138,30 +144,96 @@ component ConstraintLine inherits FocusScope {
                 }
             }
         }
-        Rectangle { height: 1px; y: parent.height - self.height; background: Theme.border; }
+        Rectangle { height: 1px; y: parent.height - self.height; background: Theme.border-subtle; }
     }
     hit := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.focus(); root.select(); } }
-    if root.has-focus: FocusRing {}
-}
-
-component Field inherits VerticalLayout {
-    in property <string> label;
-    spacing: Theme.space-small;
-    Text { text: root.label; color: Theme.text-muted; font-weight: 600; font-size: Theme.font-small; wrap: word-wrap; }
-    @children
+    if root.keyboard-focus: FocusRing {
+        x: 1px;
+        y: 1px;
+        width: root.width - 2px;
+        height: root.height - 2px;
+        border-radius: Theme.radius-sm;
+    }
 }
 
 component ConstraintImpact inherits VerticalLayout {
     in property <[string]> affected;
     in property <bool> active;
     spacing: Theme.space-small;
-    if root.active: Text { text: @tr("Effect on current placements"); color: Theme.text; font-weight: 700; }
+    if root.active: Text { text: @tr("Effect on current placements"); color: Theme.text; font-size: Theme.font-subheading; font-weight: 700; }
     if root.active && root.affected.length == 0: Text { text: @tr("No current placements are affected."); color: Theme.text-muted; wrap: word-wrap; }
     if root.affected.length > 0: StatusBanner {
         message: @tr("{n} current placement affected" | "{n} current placements affected" % root.affected.length);
         tone: Tone.warning;
     }
-    for entry in root.affected: Text { text: entry; color: Theme.text-muted; wrap: word-wrap; }
+    for entry in root.affected: Text { text: entry; color: Theme.text-muted; font-size: Theme.font-small; wrap: word-wrap; }
+}
+
+component ConstraintGridCell inherits FocusScope {
+    in property <ConstraintCell> cell;
+    in property <bool> editing;
+    callback clicked();
+    property <bool> keyboard-focus;
+    private property <bool> active: root.cell.count > 0;
+    private property <string> caption: root.cell.count == 0 ? (root.editing ? "+" : "–")
+        : root.editing ? (root.cell.clock ? @tr("Time") : "×")
+        : "" + root.cell.count;
+
+    min-width: 38px;
+    height: Theme.control-height;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.cell.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { root.keyboard-focus = false; }
+    key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
+        if (root.enabled && (event.text == Key.Return || event.text == Key.Space)) {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-sm;
+        border-width: Theme.high-contrast && root.active ? 2px : 1px;
+        border-color: Theme.high-contrast
+            ? (root.enabled ? Theme.border : Theme.text-subtle)
+            : !root.enabled ? Theme.border-subtle
+            : root.active ? Theme.action-border
+            : touch.has-hover ? Theme.border-strong : Theme.border;
+        background: !root.enabled
+            ? (Theme.high-contrast ? Theme.surface : root.active ? Theme.neutral-soft : Theme.surface-subtle)
+            : Theme.high-contrast
+                ? (root.active ? Theme.contrast-selection : Theme.surface)
+                : root.active
+                    ? (touch.pressed ? Theme.action-border : Theme.action-soft)
+                    : (touch.pressed ? Theme.surface-pressed : touch.has-hover ? Theme.surface-hover : Theme.surface);
+
+        Text {
+            text: root.caption;
+            color: !root.enabled ? Theme.text-subtle
+                : root.active ? (Theme.high-contrast ? Theme.contrast-selection-text : Theme.action)
+                : Theme.text-muted;
+            font-weight: root.active ? 700 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    if root.keyboard-focus: FocusRing {
+        x: -2px;
+        y: -2px;
+        width: root.width + 4px;
+        height: root.height + 4px;
+    }
 }
 
 component ConstraintGrid inherits VerticalLayout {
@@ -170,42 +242,50 @@ component ConstraintGrid inherits VerticalLayout {
     in property <bool> editing;
     in property <bool> window-dirty;
     callback cell(int, int, int);
-    HorizontalLayout {
+    Rectangle {
         height: Theme.control-height;
-        padding-left: Theme.space-medium;
-        padding-right: Theme.space-medium;
-        spacing: Theme.space-small;
-        Text { text: @tr("Period"); min-width: 72px; max-width: 72px; color: Theme.text-muted; vertical-alignment: center; }
-        for day in root.days: Text { text: day; min-width: 40px; horizontal-stretch: 1; color: Theme.text-muted; horizontal-alignment: center; vertical-alignment: center; }
+        background: Theme.surface-subtle;
+        border-top-left-radius: Theme.radius - 1px;
+        border-top-right-radius: Theme.radius - 1px;
+        HorizontalLayout {
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
+            spacing: Theme.space-small;
+            Text { text: @tr("Period"); min-width: 72px; max-width: 72px; font-size: Theme.font-small; font-weight: 700; color: Theme.text-muted; vertical-alignment: center; }
+            for day in root.days: Text { text: day; min-width: 40px; horizontal-stretch: 1; font-size: Theme.font-small; font-weight: 700; color: Theme.text-muted; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
     }
     grid-list := ListView {
         accessible-label: @tr("Weekly constraint grid");
-        for row[index] in root.calendar: HorizontalLayout {
+        for row[index] in root.calendar: Rectangle {
             width: grid-list.visible-width;
             height: 52px;
-            spacing: Theme.space-small;
-            padding-left: Theme.space-medium;
-            padding-right: Theme.space-medium;
-            VerticalLayout {
-                min-width: 72px;
-                max-width: 72px;
-                alignment: center;
-                Text { text: row.title; color: Theme.text; font-weight: 600; overflow: elide; }
-                Text { text: row.time; color: Theme.text-muted; overflow: elide; font-size: Theme.font-small; }
-            }
-            for cell[day] in row.cells: VerticalLayout {
-                min-width: 40px;
-                horizontal-stretch: 1;
-                alignment: center;
-                ActionButton {
-                    min-width: 38px;
-                    text: cell.count == 0 ? (root.editing ? "+" : "–") : root.editing ? (cell.clock ? @tr("Time") : "×") : "" + cell.count;
-                    enabled: root.editing ? !cell.clock && !root.window-dirty : cell.count > 0;
-                    primary: self.enabled && cell.count > 0;
-                    accessible-label: cell.label;
-                    clicked => { root.cell(day, index, cell.first); }
+            background: Theme.surface;
+            HorizontalLayout {
+                spacing: Theme.space-small;
+                padding-left: Theme.space-md;
+                padding-right: Theme.space-md;
+                VerticalLayout {
+                    min-width: 72px;
+                    max-width: 72px;
+                    alignment: center;
+                    Text { text: row.title; color: Theme.text; font-weight: 600; overflow: elide; }
+                    Text { text: row.time; color: Theme.text-subtle; overflow: elide; font-size: Theme.font-small; }
+                }
+                for cell[day] in row.cells: VerticalLayout {
+                    min-width: 40px;
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    ConstraintGridCell {
+                        cell: cell;
+                        editing: root.editing;
+                        enabled: root.editing ? !cell.clock && !root.window-dirty : cell.count > 0;
+                        clicked => { root.cell(day, index, cell.first); }
+                    }
                 }
             }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-subtle; }
         }
     }
 }
@@ -218,6 +298,7 @@ component ConstraintDetails inherits FocusScope {
     accessible-role: complementary;
     accessible-label: @tr("Constraint details");
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Escape) {
             root.action(root.view.editing || root.view.deleting ? 4 : 11, 0);
             return accept;
@@ -226,12 +307,21 @@ component ConstraintDetails inherits FocusScope {
     }
     Panel {
         VerticalLayout {
-            padding: Theme.space-medium;
+            padding: Theme.panel-padding-compact;
             spacing: Theme.space-medium;
-            HorizontalLayout {
-                spacing: Theme.space-small;
-                Text { text: root.view.editing ? @tr("Edit constraint") : @tr("Constraint details"); color: Theme.text; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
-                ActionButton { text: root.view.editing ? @tr("Cancel") : @tr("Close"); clicked => { root.action(root.view.editing ? 4 : 11, 0); } }
+            SectionHeader {
+                title: root.view.editing ? @tr("Edit constraint") : @tr("Constraint details");
+                show-divider: true;
+                if root.view.editing: ActionButton {
+                    text: @tr("Cancel");
+                    variant: ButtonVariant.subtle;
+                    clicked => { root.action(4, 0); }
+                }
+                if !root.view.editing: IconButton {
+                    icon: Icons.close;
+                    label: @tr("Close");
+                    clicked => { root.action(11, 0); }
+                }
             }
             body := ScrollView {
                 vertical-stretch: 1;
@@ -240,28 +330,30 @@ component ConstraintDetails inherits FocusScope {
                 form := VerticalLayout {
                     width: body.visible-width;
                     height: self.preferred-height;
-                    padding-right: Theme.space-small;
+                    padding-right: Theme.scrollbar-gutter;
                     alignment: start;
                     spacing: Theme.space-medium;
                     if !root.view.editing: VerticalLayout {
                         spacing: Theme.space-medium;
-                        Text { text: root.view.detail.title; color: Theme.text; font-weight: 700; wrap: word-wrap; }
+                        Text { text: root.view.detail.title; color: Theme.text; font-size: Theme.font-subheading; font-weight: 700; wrap: word-wrap; }
                         ConstraintBadges { kind: root.view.detail.kind; strength: root.view.detail.strength; }
                         if root.view.detail.kind == 3: StatusBanner { message: @tr("Pending requests take effect after confirmation."); tone: Tone.warning; }
-                        Text { text: root.view.detail.target; color: Theme.text; wrap: word-wrap; }
+                        Divider {}
+                        Text { text: root.view.detail.target; color: Theme.text; font-weight: 600; wrap: word-wrap; }
                         Text { text: root.view.detail.range; color: Theme.text-muted; wrap: word-wrap; }
                         if root.view.detail.time != "": Text { text: root.view.detail.time; color: Theme.text-muted; wrap: word-wrap; }
-                        for entry in root.view.details: Text { text: entry; color: Theme.text-muted; wrap: word-wrap; }
+                        for entry in root.view.details: Text { text: entry; color: Theme.text-muted; font-size: Theme.font-small; wrap: word-wrap; }
+                        if root.view.detail.kind != 3: Divider {}
                         ConstraintImpact { affected: root.view.affected; active: root.view.detail.kind != 3; }
                     }
                     if root.view.editing: VerticalLayout {
                         spacing: Theme.space-medium;
-                        Field {
+                        FormField {
                             label: @tr("Original request");
-                            TextEdit { text: root.view.editor.request; height: 60px; wrap: word-wrap; accessible-label: @tr("Original request"); edited(value) => { root.text(1, value); } }
+                            TextEdit { text: root.view.editor.request; height: 56px; wrap: word-wrap; accessible-label: @tr("Original request"); edited(value) => { root.text(1, value); } }
                         }
-                        Text { text: @tr("Source") + " · " + root.view.editor.source; color: Theme.text-muted; wrap: word-wrap; }
-                        Field {
+                        Text { text: @tr("Source") + " · " + root.view.editor.source; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                        FormField {
                             label: @tr("Target");
                             ComboBox {
                                 model: [@tr("Instructor"), @tr("Section"), @tr("Student group"), @tr("Room")];
@@ -277,7 +369,8 @@ component ConstraintDetails inherits FocusScope {
                                 selected(value) => { root.option(5, self.current-index); }
                             }
                         }
-                        Field {
+                        Divider {}
+                        FormField {
                             label: @tr("Priority");
                             ComboBox {
                                 model: [@tr("Unspecified"), @tr("Hard constraint"), @tr("Soft constraint")];
@@ -287,38 +380,39 @@ component ConstraintDetails inherits FocusScope {
                             }
                             CheckBox { text: @tr("Confirmed and used for scheduling"); checked: root.view.editor.confirmed; toggled => { root.option(7, self.checked ? 1 : 0); } }
                         }
-                        if root.view.editor.strength == 2: Field {
+                        if root.view.editor.strength == 2: FormField {
                             label: @tr("Weight (1 to 10)");
                             LineEdit { text: root.view.editor.weight; accessible-label: @tr("Weight (1 to 10)"); edited(value) => { root.text(4, value); } }
                         }
-                        Field {
+                        FormField {
                             label: @tr("Date range");
-                            Text { text: @tr("Leave both dates blank for the whole term."); color: Theme.text-muted; wrap: word-wrap; }
+                            hint: @tr("Leave both dates blank for the whole term.");
                             HorizontalLayout {
                                 spacing: Theme.space-small;
                                 LineEdit { min-width: 96px; text: root.view.editor.from; placeholder-text: "YYYY-MM-DD"; accessible-label: @tr("First date"); edited(value) => { root.text(2, value); } }
                                 LineEdit { min-width: 96px; text: root.view.editor.until; placeholder-text: "YYYY-MM-DD"; accessible-label: @tr("Last date"); edited(value) => { root.text(3, value); } }
                             }
                         }
-                        Field {
+                        Divider {}
+                        FormField {
                             label: @tr("Times to avoid");
                             for time[index] in root.view.editor.windows: HorizontalLayout {
                                 spacing: Theme.space-small;
                                 ActionButton { text: time; primary: root.view.editor.window-index == index; horizontal-stretch: 1; clicked => { root.action(7, index); } }
-                                ActionButton { text: @tr("Remove"); accessible-label: @tr("Remove {0}", time); clicked => { root.action(9, index); } }
+                                ActionButton { text: @tr("Remove"); variant: ButtonVariant.subtle; accessible-label: @tr("Remove {0}", time); clicked => { root.action(9, index); } }
                             }
                             HorizontalLayout {
                                 spacing: Theme.space-small;
                                 ComboBox { min-width: 80px; model: root.view.days; current-index: root.view.editor.day; accessible-label: @tr("Day"); selected(value) => { root.option(8, self.current-index); } }
-                                ComboBox { min-width: 100px; model: [@tr("Periods"), @tr("Clock times")]; current-index: root.view.editor.time-mode; accessible-label: @tr("Time format"); selected(value) => { root.option(9, self.current-index); } }
+                                ComboBox { min-width: 100px; model: [@tr("By period"), @tr("Clock times")]; current-index: root.view.editor.time-mode; accessible-label: @tr("Time format"); selected(value) => { root.option(9, self.current-index); } }
                             }
                             if root.view.editor.time-mode == 0: HorizontalLayout {
                                 spacing: Theme.space-small;
-                                Field {
+                                FormField {
                                     label: @tr("First period");
                                     ComboBox { min-width: 80px; model: root.view.editor.period-labels; current-index: root.view.editor.first; accessible-label: @tr("First period"); selected(value) => { root.option(10, self.current-index); } }
                                 }
-                                Field {
+                                FormField {
                                     label: @tr("Last period");
                                     ComboBox { min-width: 80px; model: root.view.editor.period-labels; current-index: root.view.editor.last; accessible-label: @tr("Last period"); selected(value) => { root.option(11, self.current-index); } }
                                 }
@@ -332,36 +426,40 @@ component ConstraintDetails inherits FocusScope {
                                 alignment: start;
                                 spacing: Theme.space-small;
                                 ActionButton { text: root.view.editor.window-index >= 0 ? @tr("Update time") : @tr("Add time"); clicked => { root.action(8, 0); } }
-                                if root.view.editor.window-index >= 0 || root.view.editor.window-dirty: ActionButton { text: @tr("Cancel time edit"); clicked => { root.action(10, 0); } }
+                                if root.view.editor.window-index >= 0 || root.view.editor.window-dirty: ActionButton { text: @tr("Cancel time edit"); variant: ButtonVariant.subtle; clicked => { root.action(10, 0); } }
                             }
                         }
-                        Field {
+                        Divider {}
+                        FormField {
                             label: @tr("Private note");
                             TextEdit { text: root.view.editor.note; height: 52px; wrap: word-wrap; accessible-label: @tr("Private note"); edited(value) => { root.text(5, value); } }
                         }
-                        for entry in root.view.editor.affected: Text { text: entry; color: Theme.text-muted; wrap: word-wrap; }
+                        for entry in root.view.editor.affected: Text { text: entry; color: Theme.text-muted; font-size: Theme.font-small; wrap: word-wrap; }
                     }
                 }
             }
-            if root.view.editing && root.view.editor.reason != "" && root.view.error == "": Text {
-                text: root.view.editor.reason;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-                accessible-live-region: polite;
+            if root.view.editing && root.view.editor.reason != "" && root.view.error == "": StatusBanner {
+                message: root.view.editor.reason;
+                tone: Tone.warning;
             }
             if root.view.editing && root.view.editor.affected.length > 0: StatusBanner {
                 message: root.view.editor.affected-locked ? @tr("A locked placement is affected. It stays in place when you save.") : @tr("{n} current placement affected" | "{n} current placements affected" % root.view.editor.affected.length);
                 tone: Tone.warning;
             }
             if root.view.deleting: StatusBanner { message: @tr("Remove this condition from the current draft?"); tone: Tone.warning; }
+            if root.view.can-edit: Divider {}
             if root.view.can-edit: HorizontalLayout {
-                spacing: Theme.space-small;
-                alignment: end;
+                spacing: Theme.space-medium;
+                if !root.view.editing && !root.view.deleting: ActionButton {
+                    text: @tr("Remove");
+                    variant: ButtonVariant.subtle;
+                    clicked => { root.action(5, 0); }
+                }
+                Rectangle { horizontal-stretch: 1; }
                 if root.view.editing: ActionButton { text: @tr("Save constraint"); primary: root.view.editor.can-save; enabled: root.view.editor.can-save; clicked => { root.action(3, 0); } }
-                if !root.view.editing && !root.view.deleting: ActionButton { text: @tr("Remove"); clicked => { root.action(5, 0); } }
                 if !root.view.editing && !root.view.deleting: ActionButton { text: @tr("Edit constraint"); primary: true; clicked => { root.action(2, 0); } }
                 if root.view.deleting: ActionButton { text: @tr("Cancel"); clicked => { root.action(4, 0); } }
-                if root.view.deleting: ActionButton { text: @tr("Remove constraint"); primary: true; clicked => { root.action(6, 0); } }
+                if root.view.deleting: ActionButton { text: @tr("Remove constraint"); variant: ButtonVariant.danger; clicked => { root.action(6, 0); } }
             }
         }
     }
@@ -374,12 +472,14 @@ export component ConstraintPage inherits VerticalLayout {
     callback option(int, int);
     callback text(int, string);
     callback grid-cell(int, int, int);
+    callback ai-memo();
 
     padding: Theme.page-padding;
-    spacing: Theme.space-medium;
+    spacing: Theme.space-md;
     PageHeader {
         title: @tr("Constraints");
         subtitle: @tr("Hard and soft constraints and pending requests");
+        if !root.view.editing && root.view.has-term: ActionButton { text: Labels.ai-memo-title; enabled: root.view.can-edit; clicked => { root.ai-memo(); } }
         if !root.view.editing: ActionButton { text: @tr("Add constraint"); primary: self.enabled; enabled: root.view.can-edit; clicked => { root.action(1, 0); } }
     }
     if !root.view.has-term: StatusBanner { message: @tr("Create a term to enter constraints."); }
@@ -406,18 +506,19 @@ export component ConstraintPage inherits VerticalLayout {
             current-index: root.view.period-filter; accessible-label: @tr("Date range"); enabled: !root.view.editing;
             selected(value) => { root.option(2, self.current-index); }
         }
-        ActionButton { text: root.view.grid ? @tr("List view") : @tr("Period grid"); clicked => { root.option(3, root.view.grid ? 0 : 1); } }
+        ActionButton { text: root.view.grid ? @tr("List view") : @tr("Weekly grid"); clicked => { root.option(3, root.view.grid ? 0 : 1); } }
     }
     if root.view.grid: Text {
         text: root.view.editor.window-dirty ? @tr("Add, update or cancel the time edit to use the grid.")
             : root.view.editing ? @tr("Use the grid to toggle periods. Edit exact clock times in the time list.")
             : @tr("Select a cell to inspect a condition. Select again to cycle through matches.");
+        font-size: Theme.font-small;
         color: Theme.text-muted;
         wrap: word-wrap;
     }
     if root.view.has-term: HorizontalLayout {
         vertical-stretch: 1;
-        spacing: Theme.space-medium;
+        spacing: Theme.space-md;
         Panel {
             horizontal-stretch: 1;
             if root.view.grid: ConstraintGrid {
@@ -430,7 +531,7 @@ export component ConstraintPage inherits VerticalLayout {
                     accessible-label: @tr("Constraints");
                     accessible-item-count: root.view.rows.length;
                     for item[index] in root.view.rows: ConstraintLine {
-                        width: constraint-list.visible-width - 8px;
+                        width: constraint-list.visible-width - Theme.scrollbar-gutter;
                         item: item;
                         index: index;
                         enabled: !root.view.editing;

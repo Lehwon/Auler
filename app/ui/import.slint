@@ -1,5 +1,5 @@
 import { CheckBox, ListView } from "std-widgets.slint";
-import { ActionButton, PageHeader, StatusBanner } from "components.slint";
+import { ActionButton, ButtonVariant, Divider, PageHeader, SectionHeader, StatusBanner } from "components.slint";
 import { Badge, FocusRing, Icon, Icons, Panel, Theme, Tone } from "theme.slint";
 import { Labels } from "labels.slint";
 
@@ -27,8 +27,12 @@ export struct ImportView {
     can-reject: bool,
     from-review: bool,
     rejecting: bool,
+    loading: bool,
+    cancelling: bool,
+    read-cancelled: bool,
     complete: bool,
     origin: string,
+    reference-version: string,
     status: string,
     status-tone: int,
     has-remaining: bool,
@@ -48,6 +52,7 @@ component ImportLine inherits FocusScope {
     in property <bool> show-check: true;
     callback chosen();
     callback checked(bool);
+    property <bool> keyboard-focus;
     height: Theme.navigation-height;
     accessible-role: list-item;
     accessible-item-index: root.index;
@@ -56,7 +61,10 @@ component ImportLine inherits FocusScope {
     accessible-label: root.item.title + ", " + root.item.state;
     accessible-description: root.item.source;
     accessible-action-default => { root.chosen(); }
+    focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { root.keyboard-focus = false; }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Return || event.text == Key.Space) {
             root.chosen();
             return accept;
@@ -64,11 +72,20 @@ component ImportLine inherits FocusScope {
         return reject;
     }
     Rectangle {
-        background: root.item.current ? Theme.action-soft : hit.has-hover ? Theme.bg : Theme.surface;
+        background: root.item.current ? Theme.action-soft : hit.has-hover ? Theme.surface-hover : Theme.surface;
+        border-width: Theme.high-contrast && root.item.current ? 2px : 0px;
+        border-color: Theme.focus;
+        if root.item.current && !Theme.high-contrast: Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 3px;
+            height: parent.height;
+            background: Theme.action;
+        }
         HorizontalLayout {
             spacing: Theme.space-medium;
-            padding-left: Theme.space-medium;
-            padding-right: Theme.space-medium;
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
             if root.show-check: CheckBox {
                 width: 32px;
                 checked: root.item.checked;
@@ -79,6 +96,7 @@ component ImportLine inherits FocusScope {
             Text {
                 text: root.item.title;
                 color: Theme.text;
+                font-weight: root.item.current ? 600 : 400;
                 overflow: elide;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -94,24 +112,27 @@ component ImportLine inherits FocusScope {
                 }
             }
         }
+        Rectangle { height: 1px; y: parent.height - 1px; background: Theme.border-subtle; }
     }
     hit := TouchArea {
         x: root.show-check ? 40px : 0px;
         width: root.width - self.x;
         mouse-cursor: pointer;
-        clicked => { root.chosen(); }
+        clicked => { root.focus(); root.chosen(); }
     }
-    if root.has-focus: FocusRing {}
+    if root.keyboard-focus: FocusRing {}
 }
 
 component ImportTextList inherits ListView {
     in property <[string]> lines;
+    in property <color> text-color: Theme.text-muted;
     for entry in root.lines: Text {
-        width: root.visible-width - 10px;
+        width: root.visible-width - Theme.scrollbar-gutter;
         text: entry;
-        color: Theme.text-muted;
+        color: root.text-color;
+        font-size: Theme.font-small;
         wrap: word-wrap;
-        min-height: 26px;
+        min-height: 24px;
         vertical-alignment: center;
     }
 }
@@ -122,7 +143,10 @@ export component ImportPage inherits FocusScope {
     callback command(int);
     callback select-row(int);
     callback check-row(int, bool);
+    callback convert-ai();
+    property <bool> restore-reject-focus;
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if event.text == Key.Escape && root.view.rejecting {
             root.command(12);
             return accept;
@@ -132,11 +156,11 @@ export component ImportPage inherits FocusScope {
 
     VerticalLayout {
         padding: Theme.page-padding;
-        spacing: Theme.space-medium;
+        spacing: Theme.space-md;
         PageHeader {
             title: root.view.from-review ? @tr("Review draft") : @tr("Import data");
             subtitle: root.view.target-term + (root.view.stage >= 2 && root.view.file-name != "" ? " · " + root.view.file-name : "");
-            ActionButton { text: root.view.from-review ? @tr("Back to review") : @tr("Back to data"); clicked => { root.command(0); } }
+            ActionButton { text: root.view.from-review ? @tr("Back to review") : @tr("Back to data"); variant: ButtonVariant.subtle; clicked => { root.command(0); } }
         }
         if root.view.from-review && root.view.origin != "": HorizontalLayout {
             alignment: start;
@@ -146,57 +170,106 @@ export component ImportPage inherits FocusScope {
                 text: root.view.status;
                 tone: root.view.status-tone == 4 ? Tone.danger : root.view.status-tone == 3 ? Tone.warning : root.view.status-tone == 2 ? Tone.success : root.view.status-tone == 1 ? Tone.info : Tone.neutral;
             }
+            if root.view.reference-version != "": Text {
+                text: @tr("Reference version: {0}", root.view.reference-version);
+                font-size: Theme.font-small;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
         }
         if !root.view.from-review: Panel {
             HorizontalLayout {
-                padding: Theme.space-medium;
-                spacing: Theme.space-large;
+                padding-left: Theme.panel-padding-compact;
+                padding-right: Theme.panel-padding-compact;
+                padding-top: Theme.space-medium;
+                padding-bottom: Theme.space-medium;
+                spacing: Theme.space-medium;
                 for label[i] in [@tr("Choose method"), @tr("Select file"), @tr("Review values"), @tr("Apply selected")]: HorizontalLayout {
                     property <bool> completed: i < root.view.stage || (i == 3 && root.view.stage == 3);
-                    spacing: Theme.space-small;
-                    accessible-role: text;
-                    accessible-label: label;
-                    accessible-description: completed ? @tr("Complete") : i == root.view.stage ? @tr("Current step") : @tr("Upcoming step");
-                    if completed: Icon { text: Icons.for-tone(Tone.success); color: Theme.tone-foreground(Tone.success); width: 16px; }
-                    Text {
-                        text: (completed ? "" : (i + 1) + ". ") + label;
-                        height: Theme.control-height;
-                        vertical-alignment: center;
-                        color: root.view.stage == i ? Theme.action : Theme.text-muted;
-                        font-weight: root.view.stage == i ? 700 : 400;
-                        accessible-role: none;
+                    horizontal-stretch: i > 0 ? 1 : 0;
+                    spacing: Theme.space-medium;
+                    if i > 0: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        min-width: 10px;
+                        Rectangle {
+                            height: 2px;
+                            border-radius: 1px;
+                            background: i <= root.view.stage ? Theme.success-border : Theme.border;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-small;
+                        horizontal-stretch: 0;
+                        accessible-role: text;
+                        accessible-label: label;
+                        accessible-description: completed ? @tr("Complete") : i == root.view.stage ? @tr("Current step") : @tr("Upcoming step");
+                        if completed: Icon { text: Icons.for-tone(Tone.success); color: Theme.tone-foreground(Tone.success); width: 16px; }
+                        Text {
+                            text: (completed ? "" : (i + 1) + ". ") + label;
+                            height: Theme.control-height;
+                            vertical-alignment: center;
+                            color: root.view.stage == i ? Theme.action : completed ? Theme.text : Theme.text-muted;
+                            font-weight: root.view.stage == i ? 700 : 500;
+                            accessible-role: none;
+                        }
                     }
                 }
             }
         }
         if root.view.error != "": StatusBanner { message: root.view.error; tone: Tone.danger; }
+        if root.view.loading: StatusBanner {
+            message: root.view.cancelling ? @tr("Cancelling workbook loading…") : @tr("Reading the workbook on this PC…");
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                ActionButton { text: @tr("Cancel"); enabled: !root.view.cancelling; clicked => { root.command(14); } }
+            }
+        }
+        if root.view.read-cancelled: StatusBanner { message: @tr("Workbook loading cancelled."); }
         if root.view.rejecting: StatusBanner {
             message: root.view.selected-count > 0 ? @tr("Reject the selected rows?") : @tr("Cancel this review draft?");
             tone: Tone.warning;
         }
         if root.view.stage <= 1: Panel {
             VerticalLayout {
-                padding: Theme.space-large;
-                spacing: Theme.space-medium;
-                Text { text: @tr("Standard XLSX"); font-weight: 700; color: Theme.text; }
-                Text { text: @tr("Choose or drop an Auler workbook to validate it on this PC."); color: Theme.text-muted; wrap: word-wrap; }
+                padding: Theme.panel-padding;
+                spacing: Theme.space-md;
+                SectionHeader {
+                    title: @tr("Standard XLSX");
+                    subtitle: @tr("Choose or drop an Auler workbook to validate it on this PC.");
+                }
                 HorizontalLayout {
                     alignment: start;
                     spacing: Theme.space-medium;
-                    ActionButton { text: @tr("Choose XLSX file"); primary: root.view.stage == 0; clicked => { root.command(1); } }
-                    ActionButton { text: @tr("Save standard template"); clicked => { root.command(2); } }
-                    ActionButton { text: @tr("Enter data directly"); clicked => { root.command(0); } }
+                    ActionButton { text: @tr("Choose XLSX file"); primary: root.view.stage == 0; enabled: !root.view.loading; clicked => { root.command(1); } }
+                    ActionButton { text: @tr("Save standard template"); enabled: !root.view.loading; clicked => { root.command(2); } }
+                }
+            }
+        }
+        if root.view.stage == 0: Panel {
+            background: Theme.surface-subtle;
+            border-color: Theme.border-subtle;
+            VerticalLayout {
+                padding: Theme.panel-padding;
+                spacing: Theme.space-md;
+                SectionHeader {
+                    title: @tr("Excel with ChatGPT");
+                    subtitle: @tr("Choose an Excel file and review what ChatGPT will receive.");
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    ActionButton { text: @tr("Choose file for ChatGPT"); enabled: !root.view.loading; clicked => { root.convert-ai(); } }
                 }
             }
         }
         if root.view.stage == 1: Panel {
             vertical-stretch: 1;
             VerticalLayout {
-                padding: Theme.space-large;
-                spacing: Theme.space-medium;
-                Text { text: root.view.file-name; color: Theme.text; font-weight: 700; overflow: elide; }
-                Text { text: root.view.summary; color: Theme.text-muted; wrap: word-wrap; }
-                ImportTextList { lines: root.view.issues.length > 0 ? root.view.issues : root.view.sheets; }
+                padding: Theme.panel-padding;
+                spacing: Theme.space-md;
+                SectionHeader { title: root.view.file-name; subtitle: root.view.summary; show-divider: true; }
+                ImportTextList { lines: root.view.issues.length > 0 ? root.view.issues : root.view.sheets; text-color: root.view.issues.length > 0 ? Theme.danger : Theme.text-muted; }
             }
         }
         if root.view.stage == 0: Rectangle { vertical-stretch: 1; }
@@ -210,22 +283,24 @@ export component ImportPage inherits FocusScope {
         }
         if root.view.stage == 2 && !root.view.complete: Text {
             text: root.view.from-review ? @tr("Only selected valid changes apply.") : @tr("Only selected valid rows apply. Records missing from the workbook are kept.");
+            font-size: Theme.font-small;
             color: Theme.text-muted;
             wrap: word-wrap;
         }
         if root.view.stage >= 2: HorizontalLayout {
-            spacing: Theme.space-large;
+            spacing: Theme.space-md;
             vertical-stretch: 1;
             Panel {
                 horizontal-stretch: 1;
                 VerticalLayout {
-                    padding: Theme.space-medium;
+                    padding: Theme.panel-padding-compact;
                     spacing: Theme.space-medium;
-                    HorizontalLayout {
-                        spacing: Theme.space-medium;
-                        Text { text: @tr("Converted draft"); color: Theme.text; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+                    SectionHeader {
+                        title: @tr("Converted draft");
+                        show-divider: true;
                         if root.view.stage == 2 && !root.view.complete: ActionButton {
                             text: root.view.selected-count == 0 ? @tr("Select applicable rows") : @tr("Clear selection");
+                            variant: ButtonVariant.subtle;
                             enabled: root.view.can-select && !root.view.rejecting;
                             clicked => { root.command(9); }
                         }
@@ -238,7 +313,7 @@ export component ImportPage inherits FocusScope {
                                 enabled: item.enabled && !root.view.rejecting, current: item.current };
                             index: i;
                             show-check: !root.view.complete;
-                            width: list.visible-width - 8px;
+                            width: list.visible-width - Theme.scrollbar-gutter;
                             chosen => { root.select-row(i); }
                             checked(checked) => { root.check-row(i, checked); }
                         }
@@ -251,34 +326,55 @@ export component ImportPage inherits FocusScope {
                 min-width: 280px;
                 horizontal-stretch: 0;
                 VerticalLayout {
-                    padding: Theme.space-medium;
-                    spacing: Theme.space-small;
-                    Text { text: root.view.has-original ? @tr("Original input") : @tr("Submitted values"); color: Theme.text; font-weight: 700; }
-                    Text { text: root.view.current-source; color: Theme.text-muted; overflow: elide; }
-                    ImportTextList { lines: root.view.original; vertical-stretch: 1; }
-                    if root.view.converted.length > 0: Text { text: @tr("Values after conversion"); color: Theme.text; font-weight: 700; }
-                    if root.view.converted.length > 0: ImportTextList { lines: root.view.converted; vertical-stretch: 1; }
-                    if root.view.issues.length > 0: Text { text: @tr("Check before applying"); color: Theme.danger; font-weight: 600; }
-                    if root.view.issues.length > 0: ImportTextList { lines: root.view.issues; vertical-stretch: 1; }
+                    padding: Theme.panel-padding-compact;
+                    spacing: Theme.space-medium;
+                    if root.view.issues.length > 0: Panel {
+                        background: Theme.danger-soft;
+                        border-color: Theme.danger-border;
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding: Theme.panel-padding-compact;
+                            spacing: Theme.space-small;
+                            Text { text: @tr("Check before applying"); font-size: Theme.font-subheading; color: Theme.danger; font-weight: 700; }
+                            ImportTextList { lines: root.view.issues; text-color: Theme.danger; vertical-stretch: 1; }
+                        }
+                    }
+                    if root.view.issues.length > 0: Divider {}
+                    VerticalLayout {
+                        spacing: Theme.space-small;
+                        vertical-stretch: 1;
+                        Text { text: root.view.has-original ? @tr("Original input") : @tr("Submitted values"); font-size: Theme.font-subheading; color: Theme.text; font-weight: 700; }
+                        if root.view.current-source != "": Text { text: root.view.current-source; font-size: Theme.font-small; font-family: Theme.font-mono; color: Theme.text-subtle; overflow: elide; }
+                        ImportTextList { lines: root.view.original; vertical-stretch: 1; }
+                    }
+                    if root.view.converted.length > 0: Divider {}
+                    if root.view.converted.length > 0: VerticalLayout {
+                        spacing: Theme.space-small;
+                        vertical-stretch: 1;
+                        Text { text: @tr("Values after conversion"); font-size: Theme.font-subheading; color: Theme.text; font-weight: 700; }
+                        ImportTextList { lines: root.view.converted; text-color: Theme.text; vertical-stretch: 1; }
+                    }
                 }
             }
         }
-        if root.view.stage == 2 && !root.view.rejecting && !root.view.complete && root.view.from-review && root.compact && (root.view.can-refresh || root.view.can-replace): HorizontalLayout {
-            alignment: end;
+        if root.view.stage == 2 && !root.view.rejecting && !root.view.complete && root.compact && (root.view.can-refresh || root.view.can-replace): HorizontalLayout {
+            alignment: start;
             spacing: Theme.space-medium;
-            if root.view.can-refresh: ActionButton { text: @tr("Compare with current data"); clicked => { root.command(5); } }
-            if root.view.can-replace: ActionButton { text: @tr("Load corrected workbook"); clicked => { root.command(7); } }
+            if root.view.can-refresh: ActionButton { text: @tr("Compare with current data"); variant: ButtonVariant.subtle; clicked => { root.command(5); } }
+            if root.view.can-replace: ActionButton { text: @tr("Load corrected workbook"); variant: ButtonVariant.subtle; clicked => { root.command(7); } }
         }
         if root.view.stage == 2 && !root.view.rejecting && !root.view.complete: HorizontalLayout {
-            alignment: end;
             spacing: Theme.space-medium;
-            if root.view.can-refresh && !(root.view.from-review && root.compact): ActionButton { text: @tr("Compare with current data"); clicked => { root.command(5); } }
-            if root.view.can-replace && !(root.view.from-review && root.compact): ActionButton { text: @tr("Load corrected workbook"); clicked => { root.command(7); } }
+            if root.view.can-refresh && !root.compact: ActionButton { text: @tr("Compare with current data"); variant: ButtonVariant.subtle; clicked => { root.command(5); } }
+            if root.view.can-replace && !root.compact: ActionButton { text: @tr("Load corrected workbook"); variant: ButtonVariant.subtle; clicked => { root.command(7); } }
             if root.view.can-reject: ActionButton {
                 text: root.view.selected-count > 0 ? @tr("Reject selected") : @tr("Cancel draft");
-                clicked => { root.command(11); }
+                variant: ButtonVariant.danger;
+                init => { if root.restore-reject-focus { self.focus(); root.restore-reject-focus = false; } }
+                clicked => { root.restore-reject-focus = true; root.command(11); }
             }
-            if !root.view.from-review: ActionButton { text: @tr("Keep review draft"); clicked => { root.command(6); } }
+            Rectangle { horizontal-stretch: 1; }
+            if !root.view.from-review: ActionButton { text: @tr("Keep review draft"); variant: ButtonVariant.secondary; clicked => { root.command(6); } }
             ActionButton {
                 text: @tr("Apply selected ({0})", root.view.selected-count);
                 primary: root.view.can-apply;
@@ -289,13 +385,13 @@ export component ImportPage inherits FocusScope {
         if root.view.rejecting: HorizontalLayout {
             alignment: end;
             spacing: Theme.space-medium;
-            ActionButton { text: @tr("Keep reviewing"); init => { self.focus(); } clicked => { root.command(12); } }
-            ActionButton { text: root.view.selected-count > 0 ? @tr("Reject selected") : @tr("Cancel draft"); primary: true; clicked => { root.command(13); } }
+            ActionButton { text: @tr("Keep reviewing"); variant: ButtonVariant.subtle; init => { self.focus(); } clicked => { root.command(12); } }
+            ActionButton { text: root.view.selected-count > 0 ? @tr("Reject selected") : @tr("Cancel draft"); variant: ButtonVariant.danger; clicked => { root.command(13); } }
         }
         if root.view.stage == 3: HorizontalLayout {
             alignment: end;
             spacing: Theme.space-medium;
-            if root.view.has-remaining: ActionButton { text: @tr("Keep review draft"); clicked => { root.command(6); } }
+            if root.view.has-remaining: ActionButton { text: @tr("Keep review draft"); variant: ButtonVariant.subtle; clicked => { root.command(6); } }
             ActionButton {
                 text: root.view.has-remaining ? @tr("Review remaining rows") : root.view.from-review ? @tr("Back to review") : @tr("View data");
                 primary: true;

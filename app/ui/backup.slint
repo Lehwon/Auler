@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { ActionButton, KeyValue, StatusBanner } from "components.slint";
+import { ActionButton, Divider, KeyValue, SectionHeader, StatusBanner } from "components.slint";
 import { Panel, Theme, Tone } from "theme.slint";
 
 export struct BackupCount {
@@ -25,7 +25,7 @@ export component BackupPane inherits Rectangle {
     callback restore-backup();
 
     VerticalLayout {
-        spacing: Theme.space-medium;
+        spacing: Theme.space-md;
         if root.view.error != "": StatusBanner { message: root.view.error; tone: Tone.danger; }
         if root.view.busy: StatusBanner { message: @tr("Checking workspace copy…"); tone: Tone.info; }
         if root.view.saved != "": StatusBanner {
@@ -34,10 +34,16 @@ export component BackupPane inherits Rectangle {
         }
         Panel {
             VerticalLayout {
-                padding: Theme.space-large;
-                spacing: Theme.space-medium;
-                Text { text: @tr("Current workspace"); color: Theme.text; font-weight: 700; }
-                Text { text: root.view.current-path; color: Theme.text-muted; wrap: word-wrap; }
+                padding: Theme.panel-padding;
+                spacing: Theme.space-md;
+                SectionHeader { title: @tr("Current workspace"); }
+                Text {
+                    text: root.view.current-path;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.font-small;
+                    color: Theme.text-muted;
+                    wrap: char-wrap;
+                }
                 Text { text: @tr("A full backup includes private notes and change history. Windows restricts the backup file to this account."); color: Theme.text; wrap: word-wrap; }
                 HorizontalLayout {
                     spacing: Theme.space-medium;
@@ -48,9 +54,9 @@ export component BackupPane inherits Rectangle {
         }
         Panel {
             VerticalLayout {
-                padding: Theme.space-large;
-                spacing: Theme.space-medium;
-                Text { text: @tr("Restore a backup"); color: Theme.text; font-weight: 700; }
+                padding: Theme.panel-padding;
+                spacing: Theme.space-md;
+                SectionHeader { title: @tr("Restore a backup"); }
                 Text { text: @tr("Choose a backup and a new workspace file. Auler checks the copy before you open it."); color: Theme.text-muted; wrap: word-wrap; }
                 HorizontalLayout {
                     ActionButton { text: @tr("Restore to new file"); enabled: !root.view.busy && !root.view.pending; clicked => { root.restore-backup(); } }
@@ -68,6 +74,7 @@ export component RestoreConfirmation inherits FocusScope {
     callback cancel();
 
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if event.text == Key.Escape { root.cancel(); return accept; }
         if event.text == Key.Tab || event.text == Key.Backtab {
             if keep.has-focus { activate.focus(); } else { keep.focus(); }
@@ -75,33 +82,46 @@ export component RestoreConfirmation inherits FocusScope {
         }
         reject
     }
-    Rectangle { width: parent.width; height: parent.height; background: #17263d70; }
+    Rectangle { width: parent.width; height: parent.height; background: Theme.scrim; }
     TouchArea { width: parent.width; height: parent.height; }
     Panel {
         width: min(parent.width - 56px, 560px);
-        height: min(parent.height - 48px, details.preferred-height + actions.preferred-height + 3 * Theme.space-large);
+        height: min(parent.height - 40px, details.preferred-height + actions.preferred-height + 2 * Theme.page-padding + 2 * Theme.space-md + 1px);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
+        border-radius: Theme.radius-lg;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: Theme.shadow-modal;
         accessible-role: groupbox;
         accessible-label: @tr("Verified restored workspace");
         VerticalLayout {
-            padding: Theme.space-large;
-            spacing: Theme.space-large;
+            padding: Theme.page-padding;
+            spacing: Theme.space-md;
             scroll := ScrollView {
                 vertical-stretch: 1;
                 content-width: scroll.visible-width;
                 content-height: details.preferred-height;
                 details := VerticalLayout {
-                    width: scroll.visible-width - 12px;
+                    width: scroll.visible-width;
                     height: self.preferred-height;
+                    padding-right: Theme.space-large;
                     spacing: Theme.space-medium;
-                    Text { text: @tr("Verified restored workspace"); color: Theme.text; font-size: Theme.font-title; font-weight: 700; }
-                    Text { text: root.view.department; color: Theme.text; wrap: word-wrap; }
+                    Text { text: @tr("Verified restored workspace"); color: Theme.text; font-size: Theme.font-dialog; font-weight: 700; }
+                    Text { text: root.view.department; color: Theme.text; font-weight: 600; wrap: word-wrap; }
                     StatusBanner { message: @tr("Database integrity and record counts match the backup."); tone: Tone.success; }
-                    for item in root.view.counts: KeyValue { key: item.label; value: item.value; }
-                    Text { text: root.view.pending-path; color: Theme.text-muted; wrap: char-wrap; }
+                    VerticalLayout {
+                        for item in root.view.counts: KeyValue { key: item.label; value: item.value; show-divider: true; }
+                    }
+                    Text {
+                        text: root.view.pending-path;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.font-small;
+                        color: Theme.text-muted;
+                        wrap: char-wrap;
+                    }
                 }
             }
+            Divider {}
             actions := HorizontalLayout {
                 spacing: Theme.space-medium;
                 alignment: end;

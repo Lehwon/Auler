@@ -1,6 +1,6 @@
 import { ScrollView, StandardTableView } from "std-widgets.slint";
 import { Theme, Tone, Panel, Badge, FocusRing, Icon, Icons } from "theme.slint";
-import { ActionButton, PageHeader, StatusBanner } from "components.slint";
+import { ActionButton, ButtonVariant, Divider, PageHeader, SectionHeader, StatusBanner } from "components.slint";
 
 export struct HomeStats {
     sections: int,
@@ -8,6 +8,7 @@ export struct HomeStats {
     instructors: int,
     pending: int,
     unassigned: int,
+    meetings: int,
     conflicts: int,
     external-checks: int,
     can-finalize: bool,
@@ -19,10 +20,17 @@ export component HomeTargetList inherits VerticalLayout {
     in property <string> title;
     in property <string> empty-message;
     in property <[string]> entries;
+    callback open-timetable();
     padding: Theme.page-padding;
     spacing: Theme.space-large;
-    PageHeader { title: root.title; }
-    if root.entries.length == 0: StatusBanner { message: root.empty-message; }
+    PageHeader {
+        title: root.title;
+        ActionButton {
+            text: @tr("Open timetable");
+            clicked => { root.open-timetable(); }
+        }
+    }
+    if root.entries.length == 0: StatusBanner { message: root.empty-message; tone: Tone.success; }
     if root.entries.length > 0: sw := ScrollView {
         vertical-stretch: 1;
         content-width: self.visible-width;
@@ -32,8 +40,9 @@ export component HomeTargetList inherits VerticalLayout {
             spacing: Theme.space-medium;
             for entry in root.entries: Panel {
                 min-height: Theme.control-height;
+                border-color: Theme.danger-border;
                 VerticalLayout {
-                    padding: Theme.space-medium;
+                    padding: Theme.panel-padding-compact;
                     Text { text: entry; color: Theme.text; wrap: word-wrap; }
                 }
             }
@@ -49,8 +58,10 @@ component HomeMetric inherits FocusScope {
     in property <string> action;
     in property <Tone> tone;
     callback activated();
+    property <bool> keyboard-focus;
+    private property <bool> urgent: root.tone == Tone.danger || root.tone == Tone.warning;
     preferred-width: 160px;
-    preferred-height: 132px;
+    preferred-height: 136px;
     horizontal-stretch: 1;
     vertical-stretch: 0;
 
@@ -58,7 +69,10 @@ component HomeMetric inherits FocusScope {
     accessible-label: title + " " + value + ", " + action;
     accessible-description: detail;
     accessible-action-default => { root.activated(); }
+    focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { root.keyboard-focus = false; }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Return || event.text == Key.Space) {
             root.activated();
             return accept;
@@ -67,22 +81,31 @@ component HomeMetric inherits FocusScope {
     }
 
     Panel {
-        border-color: hit.has-hover ? Theme.action : Theme.border;
+        clip: true;
+        background: hit.has-hover ? Theme.surface-subtle : Theme.surface;
+        border-color: hit.has-hover ? Theme.action : root.urgent ? Theme.tone-border(root.tone) : Theme.border;
+        if root.tone != Tone.neutral && !Theme.high-contrast: Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: 3px;
+            background: Theme.tone-foreground(root.tone);
+        }
         VerticalLayout {
-            padding: Theme.space-large;
+            padding: Theme.panel-padding;
             spacing: Theme.space-medium;
             Text { text: root.title; font-weight: 700; color: Theme.text; wrap: word-wrap; accessible-role: none; }
-            Text { text: root.value; font-size: 28px; font-weight: 700; color: Theme.tone-foreground(root.tone); accessible-role: none; }
-            Text { text: root.detail; color: Theme.text-muted; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.value; font-size: Theme.font-kpi; font-weight: 700; color: Theme.tone-foreground(root.tone); accessible-role: none; }
+            Text { text: root.detail; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; accessible-role: none; }
             Rectangle { vertical-stretch: 1; }
-            Text { text: root.action; color: Theme.action; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+            Text { text: root.action; font-size: Theme.font-small; color: hit.has-hover ? Theme.action-hover : Theme.action; font-weight: 600; wrap: word-wrap; accessible-role: none; }
         }
     }
     hit := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.activated(); }
     }
-    if root.has-focus: FocusRing {
+    if root.keyboard-focus: FocusRing {
         x: -2px;
         y: -2px;
         width: root.width + 4px;
@@ -94,56 +117,90 @@ component TermProgress inherits Panel {
     in property <int> active-step;
     callback navigate(int);
     HorizontalLayout {
-        padding: Theme.space-medium;
-        spacing: Theme.space-medium;
-        for name[i] in [@tr("Prepare data"), @tr("Review constraints"), @tr("Schedule"), @tr("Finalize and export")]: step := FocusScope {
-            height: Theme.control-height;
-            accessible-role: button;
-            accessible-label: name;
-            accessible-description: i < root.active-step ? @tr("Complete") : i == root.active-step ? @tr("Current step") : "";
-            accessible-action-default => { root.navigate(i); }
-            key-pressed(event) => {
-                if (event.text == Key.Return || event.text == Key.Space) {
-                    root.navigate(i);
-                    return accept;
+        padding-left: Theme.panel-padding-compact;
+        padding-right: Theme.panel-padding-compact;
+        padding-top: Theme.space-medium;
+        padding-bottom: Theme.space-medium;
+        spacing: Theme.space-small;
+        for name[i] in [@tr("Prepare data"), @tr("Review constraints"), @tr("Schedule"), @tr("Finalize and export")]: HorizontalLayout {
+            horizontal-stretch: i > 0 ? 1 : 0;
+            spacing: Theme.space-small;
+            if i > 0: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                min-width: 10px;
+                Rectangle {
+                    height: 2px;
+                    border-radius: 1px;
+                    background: i <= root.active-step ? Theme.success-border : Theme.border;
                 }
-                return reject;
             }
-            HorizontalLayout {
-                padding-left: Theme.space-medium;
-                padding-right: Theme.space-medium;
-                spacing: Theme.space-medium;
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 24px;
-                        height: 24px;
-                        border-radius: 12px;
-                        background: i < root.active-step ? Theme.success-soft : i == root.active-step ? Theme.action : Theme.neutral-soft;
-                        if i < root.active-step: Icon { text: Icons.success; color: Theme.success; font-size: 13px; }
-                        if i >= root.active-step: Text {
-                            text: i + 1;
-                            color: i == root.active-step ? white : Theme.text-muted;
-                            font-weight: 600;
-                            horizontal-alignment: center;
+            step := FocusScope {
+                property <bool> keyboard-focus;
+                height: Theme.control-height;
+                horizontal-stretch: 0;
+                accessible-role: button;
+                accessible-label: name;
+                accessible-description: i < root.active-step ? @tr("Complete") : i == root.active-step ? @tr("Current step") : "";
+                accessible-action-default => { root.navigate(i); }
+                focus-gained(reason) => { self.keyboard-focus = reason == FocusReason.tab-navigation; }
+                focus-lost(reason) => { self.keyboard-focus = false; }
+                key-pressed(event) => {
+                    if Theme.ime-composing { return reject; }
+                    if (event.text == Key.Return || event.text == Key.Space) {
+                        root.navigate(i);
+                        return accept;
+                    }
+                    return reject;
+                }
+                Rectangle {
+                    border-radius: Theme.radius;
+                    background: step-hit.has-hover ? Theme.surface-hover : i == root.active-step && !Theme.high-contrast ? Theme.action-soft : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.space-medium;
+                        padding-right: Theme.space-md;
+                        spacing: Theme.space-medium;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 22px;
+                                height: 22px;
+                                border-radius: 11px;
+                                background: i < root.active-step ? Theme.success-soft : i == root.active-step ? Theme.action : Theme.neutral-soft;
+                                border-width: 1px;
+                                border-color: i < root.active-step ? Theme.success-border : i == root.active-step ? Theme.action : Theme.neutral-border;
+                                if i < root.active-step: Icon { text: Icons.success; color: Theme.success; font-size: 12px; }
+                                if i >= root.active-step: Text {
+                                    text: i + 1;
+                                    font-size: Theme.font-small;
+                                    color: i == root.active-step ? Theme.on-action : Theme.text-muted;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+                        Text {
+                            text: name;
+                            color: i == root.active-step ? Theme.action : i < root.active-step ? Theme.text : Theme.text-muted;
+                            font-weight: i == root.active-step ? 700 : 500;
                             vertical-alignment: center;
                             accessible-role: none;
                         }
                     }
                 }
-                Text {
-                    text: name;
-                    color: i == root.active-step ? Theme.action : Theme.text-muted;
-                    font-weight: i == root.active-step ? 700 : 400;
-                    vertical-alignment: center;
-                    accessible-role: none;
+                step-hit := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.navigate(i); }
+                }
+                if step.keyboard-focus: FocusRing {
+                    x: -2px;
+                    y: -2px;
+                    width: step.width + 4px;
+                    height: step.height + 4px;
                 }
             }
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.navigate(i); }
-            }
-            if step.has-focus: FocusRing {}
         }
     }
 }
@@ -187,6 +244,7 @@ export component SemesterHome inherits Rectangle {
                 subtitle: root.department + (root.has-term ? " · " + root.version : "");
                 if root.has-term: ActionButton {
                     text: @tr("Copy previous term");
+                    variant: ButtonVariant.subtle;
                     clicked => { root.copy-term(); }
                 }
                 ActionButton {
@@ -206,7 +264,7 @@ export component SemesterHome inherits Rectangle {
                 navigate(step) => { root.navigate(step < 3 ? step + 1 : root.stats.editing ? 7 : 6); }
             }
             if root.has-term: HorizontalLayout {
-                spacing: Theme.space-medium;
+                spacing: Theme.space-md;
                 vertical-stretch: 0;
                 HomeMetric {
                     title: @tr("Registered sections");
@@ -224,9 +282,9 @@ export component SemesterHome inherits Rectangle {
                     activated => { root.navigate(2); }
                 }
                 HomeMetric {
-                    title: @tr("Unassigned");
+                    title: @tr("Unassigned weekly meetings");
                     value: root.stats.unassigned;
-                    detail: @tr("Meetings missing a time or room");
+                    detail: @tr("Out of {0} weekly meetings", root.stats.meetings);
                     action: @tr("Open timetable");
                     tone: root.stats.unassigned > 0 ? Tone.warning : Tone.success;
                     activated => { root.navigate(3); }
@@ -245,10 +303,10 @@ export component SemesterHome inherits Rectangle {
                 Panel {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: Theme.space-large;
-                        spacing: Theme.space-medium;
-                        HorizontalLayout {
-                            Text { text: @tr("Recent work"); color: Theme.text; font-size: 16px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+                        padding: Theme.panel-padding;
+                        spacing: Theme.space-md;
+                        SectionHeader {
+                            title: @tr("Recent work");
                             ActionButton {
                                 text: @tr("Open selected task");
                                 enabled: root.selected-task >= 0 && root.selected-task < root.tasks.length;
@@ -279,23 +337,49 @@ export component SemesterHome inherits Rectangle {
                     alignment: start;
                     Panel {
                         VerticalLayout {
-                            padding: Theme.space-large;
-                            spacing: Theme.space-medium;
-                            Text { text: @tr("Finalization"); color: Theme.text; font-size: 16px; font-weight: 700; }
+                            padding: Theme.panel-padding;
+                            spacing: Theme.space-md;
+                            SectionHeader {
+                                title: @tr("Finalization");
+                                show-divider: true;
+                            }
                             Text {
                                 text: root.stats.finalized == "" ? @tr("No finalized version yet") : root.stats.finalized;
-                                color: Theme.text-muted;
+                                color: root.stats.finalized == "" ? Theme.text-muted : Theme.text;
+                                font-weight: root.stats.finalized == "" ? 400 : 600;
                                 wrap: word-wrap;
                             }
-                            if !root.stats.editing: Badge { text: @tr("Read-only"); tone: Tone.info; }
+                            if !root.stats.editing: HorizontalLayout {
+                                alignment: start;
+                                Badge { text: @tr("Read-only"); tone: Tone.info; }
+                            }
                         }
                     }
                 }
             }
-            if root.has-term && root.compact: Text {
-                text: root.stats.finalized == "" ? @tr("No finalized version yet") : root.stats.finalized;
-                color: Theme.text-muted;
-                wrap: word-wrap;
+            if root.has-term && root.compact: Panel {
+                HorizontalLayout {
+                    padding: Theme.panel-padding-compact;
+                    spacing: Theme.space-md;
+                    Text {
+                        text: @tr("Finalization");
+                        font-size: Theme.font-subheading;
+                        font-weight: 700;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.stats.finalized == "" ? @tr("No finalized version yet") : root.stats.finalized;
+                        color: root.stats.finalized == "" ? Theme.text-muted : Theme.text;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    if !root.stats.editing: VerticalLayout {
+                        alignment: center;
+                        Badge { text: @tr("Read-only"); tone: Tone.info; }
+                    }
+                }
             }
             Rectangle { vertical-stretch: 1; }
         }

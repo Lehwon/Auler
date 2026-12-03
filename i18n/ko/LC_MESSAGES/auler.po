@@ -50,13 +50,13 @@ msgid "{0}, term {1}"
 msgstr "{0}학년도 {1}학기"
 
 msgid "Local workspace"
-msgstr "로컬 작업공간"
+msgstr "내 PC 저장 (오프라인)"
 
 msgid "Sample department data"
-msgstr "가상 학과 데이터"
+msgstr "예제 학과 데이터"
 
 msgid "Not implemented yet"
-msgstr "아직 구현되지 않았습니다"
+msgstr "준비 중인 화면입니다"
 
 msgid "{n} pending"
 msgid_plural "{n} pending"
@@ -86,7 +86,7 @@ msgstr "일"
 
 # 시간표 워크벤치
 msgid "Weekly workbench"
-msgstr "주간 편성 워크벤치"
+msgstr "주간 시간표 편성"
 
 msgid "Weekly timetable"
 msgstr "주간 시간표"
@@ -107,7 +107,7 @@ msgid "Redo"
 msgstr "다시 실행"
 
 msgid "Reschedule"
-msgstr "재편성"
+msgstr "전체 재편성"
 
 msgid "Auto schedule"
 msgstr "자동 편성"
@@ -134,7 +134,7 @@ msgid "Year 2"
 msgstr "2학년"
 
 msgid "Search courses"
-msgstr "강좌 검색"
+msgstr "과목·교원 검색"
 
 msgid "Lock"
 msgstr "잠금"
@@ -146,10 +146,10 @@ msgid "Unassigned"
 msgstr "미배정"
 
 msgid "Hard conflicts"
-msgstr "필수 충돌"
+msgstr "배정 충돌"
 
 msgid "Search sections"
-msgstr "분반 검색"
+msgstr "미배정 수업 검색"
 
 msgid "{n} student"
 msgid_plural "{n} students"
@@ -160,7 +160,7 @@ msgid_plural "{n} periods left"
 msgstr[0] "남은 {n}교시"
 
 msgid "No room with equipment"
-msgstr "장비 후보 부족"
+msgstr "장비 갖춘 강의실 없음"
 
 msgid "Instructor time conflict"
 msgstr "교원 시간 충돌"
@@ -172,7 +172,7 @@ msgid "Close"
 msgstr "닫기"
 
 msgid "Select a card to see its details."
-msgstr "강의 카드를 선택하면 상세 정보가 나타납니다."
+msgstr "수업 카드를 선택하면 상세 정보가 나타납니다."
 
 msgid "Placement"
 msgstr "배정"
@@ -187,13 +187,13 @@ msgid "Passed"
 msgstr "통과"
 
 msgid "Alternatives"
-msgstr "대안 배치"
+msgstr "다른 시간·강의실"
 
 msgid "Available"
 msgstr "가능"
 
 msgid "Soft warning"
-msgstr "선호 경고"
+msgstr "선호 조건 주의"
 
 msgid "Not allowed"
 msgstr "불가"
@@ -211,7 +211,7 @@ msgstr "{0} 조건"
 
 # 기준자료
 msgid "Sections, instructors and rooms for the term"
-msgstr "학기별 분반·교원·강의실 및 편성에 필요한 정보"
+msgstr "학기별 과목·분반, 교원, 강의실 등 시간표 기초자료"
 
 msgid "Import"
 msgstr "가져오기"
@@ -220,7 +220,7 @@ msgid "Add section"
 msgstr "분반 추가"
 
 msgid "Search by course name or code"
-msgstr "과목명, 학수번호 검색"
+msgstr "과목명·학수번호 검색"
 
 msgid "Total"
 msgstr "총"
@@ -229,7 +229,7 @@ msgid "Sections"
 msgstr "분반"
 
 msgid "Code"
-msgstr "학수번호"
+msgstr "코드"
 
 msgid "Section"
 msgstr "분반"
@@ -282,7 +282,7 @@ msgid "Version {0}"
 msgstr "버전 {0}"
 
 msgid "Lightweight local timetabling tool for university department offices"
-msgstr "학과 사무실용 경량 로컬 시간표 제작 도구"
+msgstr "대학 학과 사무실용 경량 시간표 편성 도구"
 
 msgid "Author"
 msgstr "제작자"
@@ -352,34 +352,31 @@ msgid "AI connections (optional)"
 msgstr "AI 연결 (선택)"
 
 msgid "Back to workspace"
-msgstr "작업공간으로 돌아가기"
+msgstr "학과 파일로 돌아가기"
 
 msgid "Cancel"
 msgstr "취소"
 
 msgid "Choose a workspace file saved on this PC."
-msgstr "이 PC에 저장된 작업공간 파일을 선택하세요."
+msgstr "이 PC에 저장된 학과 파일(.auler)을 불러옵니다."
 
 msgid "Choose a workspace for your department."
-msgstr "학과에서 사용할 작업공간을 선택하세요."
+msgstr "학과 시간표 파일(.auler)을 새로 만들거나 열어 시작하세요."
 
-msgid "Choose save location"
-msgstr "저장 위치 선택"
+msgid "Create workspace file…"
+msgstr "저장 위치 선택 후 만들기…"
+
+msgid "Choose a folder and a name for the new .auler workspace file."
+msgstr "새 학과 파일(.auler)을 저장할 폴더와 파일 이름을 정합니다."
 
 msgid "Complete"
 msgstr "완료"
-
-msgid "Connections are unavailable in this build."
-msgstr "이 버전에서는 AI 연결을 사용할 수 없습니다."
-
-msgid "Continue with ChatGPT"
-msgstr "Continue with ChatGPT"
 
 msgid "Copy previous term"
 msgstr "이전 학기 복사"
 
 msgid "Copy sections and the weekly calendar from {0}."
-msgstr "{0}의 분반과 주간 교시표를 복사합니다."
+msgstr "{0}의 분반 목록과 주간 교시표를 그대로 복사합니다."
 
 msgid "Copy term"
 msgstr "학기 복사"
@@ -391,7 +388,7 @@ msgid "Create a term"
 msgstr "학기 만들기"
 
 msgid "Create a term to start entering departmental data."
-msgstr "학기를 만든 뒤 학과 자료를 입력할 수 있습니다."
+msgstr "먼저 학기를 만들어야 학과 기초자료를 입력할 수 있습니다."
 
 msgid "Current step"
 msgstr "현재 단계"
@@ -421,13 +418,10 @@ msgid "First start"
 msgstr "첫 교시 시작"
 
 msgid "In the current version"
-msgstr "현재 버전 기준"
+msgstr "확정 전 해결 필요"
 
 msgid "MCP settings"
-msgstr "MCP 설정"
-
-msgid "Meetings missing a time or room"
-msgstr "시간이나 강의실이 없는 배치"
+msgstr "외부 AI 연동 (MCP)"
 
 msgid "Minutes between"
 msgstr "교시 간 휴식 (분)"
@@ -436,7 +430,7 @@ msgid "Minutes per period"
 msgstr "수업 시간 (분)"
 
 msgid "New workspace"
-msgstr "새 작업공간"
+msgstr "새 학과 파일"
 
 msgid "No finalized version yet"
 msgstr "아직 확정본이 없습니다"
@@ -448,13 +442,13 @@ msgid "Open"
 msgstr "열기"
 
 msgid "Open existing workspace"
-msgstr "기존 작업공간 열기"
+msgstr "저장된 학과 파일 열기"
 
 msgid "Open sample"
-msgstr "예제 열기"
+msgstr "체험하기"
 
 msgid "Open sample department"
-msgstr "예제 학과 열기"
+msgstr "예제 학과로 체험하기"
 
 msgid "Open selected task"
 msgstr "선택한 작업 열기"
@@ -484,10 +478,10 @@ msgid "Restore"
 msgstr "복원"
 
 msgid "Restore backup"
-msgstr "백업 복원"
+msgstr "백업 파일 복원"
 
 msgid "Restore to a new workspace file."
-msgstr "백업 파일을 새 작업공간으로 복원합니다."
+msgstr "백업 파일을 새 학과 파일로 복원합니다."
 
 msgid "Review before finalizing"
 msgstr "확정 전에 확인"
@@ -499,7 +493,7 @@ msgid "Review constraints"
 msgstr "조건 검토"
 
 msgid "Review the copied sections and add conditions for the new term. Placements and conditions start empty."
-msgstr "복사한 분반을 확인하고 새 학기의 편성 조건을 등록하세요. 배치와 조건은 비어 있습니다."
+msgstr "복사한 분반을 확인하고 새 학기의 편성 조건을 등록하세요. 시간표 배정과 편성 조건은 비워 둔 상태로 시작합니다."
 
 msgid "Review unassigned"
 msgstr "미배정 검토"
@@ -511,7 +505,7 @@ msgid "Second semester"
 msgstr "2학기"
 
 msgid "Set the department, term and save location."
-msgstr "학과와 학기, 저장 위치를 설정합니다."
+msgstr "학과명과 학기, 파일 저장 위치를 설정해 새로 시작합니다."
 
 msgid "Source"
 msgstr "출처"
@@ -535,7 +529,7 @@ msgid "Time"
 msgstr "시간"
 
 msgid "Try Auler with fictional courses, people and rooms."
-msgstr "가상 과목, 교원, 강의실로 기능을 연습합니다."
+msgstr "예제 과목·교원·강의실로 시간표 편성 기능을 미리 체험합니다."
 
 msgid "View data"
 msgstr "기준자료 보기"
@@ -544,16 +538,16 @@ msgid "Winter session"
 msgstr "겨울학기"
 
 msgid "Workspaces"
-msgstr "작업공간"
+msgstr "학과 파일"
 
 msgid "You can prepare and schedule a term offline."
-msgstr "인터넷 없이 자료를 준비하고 시간표를 편성할 수 있습니다."
+msgstr "인터넷 연결이나 로그인 없이도 학기 시간표를 편성할 수 있습니다."
 
 msgid "You can start without signing in."
-msgstr "로그인 없이 시작할 수 있습니다."
+msgstr "로그인 없이 바로 시작할 수 있습니다."
 
 msgid "The workspace operation failed. {0}"
-msgstr "작업공간을 처리하지 못했습니다. {0}"
+msgstr "학과 파일을 처리하지 못했습니다. {0}"
 
 msgid "Enter the department name."
 msgstr "학과명을 입력하세요."
@@ -562,19 +556,19 @@ msgid "Check the academic year and term."
 msgstr "학년도와 학기를 확인하세요."
 
 msgid "Select at least one teaching day and check that the period times fit in one day."
-msgstr "수업 요일을 하나 이상 선택하고 교시표가 자정을 넘는지 확인하세요."
+msgstr "수업 요일을 하나 이상 선택하고, 마지막 교시가 24:00 안에 끝나는지 확인하세요."
 
 msgid "This workspace is open in another Auler window."
-msgstr "다른 Auler 창에서 이 작업공간을 열고 있습니다."
+msgstr "다른 Auler 창에서 이 학과 파일이 이미 열려 있습니다."
 
 msgid "A file already exists at this location. Choose a new name."
 msgstr "해당 위치에 파일이 이미 있습니다. 다른 이름을 선택하세요."
 
 msgid "Choose an Auler workspace file."
-msgstr "Auler 작업공간 파일을 선택하세요."
+msgstr "올바른 Auler 학과 파일(.auler)을 선택하세요."
 
 msgid "Open this workspace with a newer version of Auler."
-msgstr "Auler 최신 버전에서 작업공간을 여세요."
+msgstr "더 최신 버전의 Auler에서 만든 파일입니다. 프로그램을 업데이트한 뒤 열어 주세요."
 
 msgid "This term already exists. Choose another year or term."
 msgstr "이미 등록된 학기입니다. 다른 학년도나 학기를 선택하세요."
@@ -586,13 +580,13 @@ msgid "Copied term"
 msgstr "학기 복사"
 
 msgid "Local solver"
-msgstr "로컬 솔버"
+msgstr "자동 편성"
 
 msgid "Standard XLSX"
-msgstr "표준 XLSX"
+msgstr "엑셀 양식"
 
 msgid "Local"
-msgstr "로컬"
+msgstr "직접 편집"
 
 msgid "Time not assigned"
 msgstr "시간 미배정"
@@ -616,25 +610,16 @@ msgid "Applied"
 msgstr "적용 완료"
 
 msgid "Rejected"
-msgstr "거절됨"
+msgstr "제외됨"
 
 msgid "Cancelled"
 msgstr "취소됨"
 
 msgid "Base changed"
-msgstr "기준 변경됨"
-
-msgid "No pending constraints."
-msgstr "확인 대기 조건이 없습니다."
-
-msgid "No confirmed constraints."
-msgstr "확인된 편성 조건이 없습니다."
+msgstr "원본 변경됨"
 
 msgid "No hard conflicts in the current version."
-msgstr "현재 버전에 필수 충돌이 없습니다."
-
-msgid "No review drafts for this term."
-msgstr "이 학기의 검토 초안이 없습니다."
+msgstr "현재 시간표에 배정 충돌이 없습니다."
 
 msgid "Validate timetable"
 msgstr "시간표 검증"
@@ -643,10 +628,10 @@ msgid "Add sections before validating the timetable."
 msgstr "시간표를 검증하려면 먼저 분반을 등록하세요."
 
 msgid "Required placement checks passed."
-msgstr "필수 배치 검사를 통과했습니다."
+msgstr "시간표 필수 점검을 모두 통과했습니다."
 
 msgid "Review the outstanding timetable checks."
-msgstr "시간표에서 해결해야 할 항목을 확인하세요."
+msgstr "확정하기 전에 해결해야 할 항목을 확인하세요."
 
 msgid "External room checks"
 msgstr "공용실 일정 확인"
@@ -676,7 +661,7 @@ msgid "A file already exists here. Choose a different CSV name."
 msgstr "이 위치에 파일이 이미 있습니다. 다른 CSV 파일명을 선택하세요."
 
 msgid "Available seats cannot exceed the total of {0}."
-msgstr "가용 좌석은 총 좌석 {0}석을 넘을 수 없습니다."
+msgstr "사용 가능 좌석은 총 좌석({0}석)을 넘을 수 없습니다."
 
 msgid "The CSV file could not be saved. {0}"
 msgstr "CSV 파일을 저장하지 못했습니다. {0}"
@@ -685,7 +670,7 @@ msgid "Equipment scope (per person or per room)"
 msgstr "장비 필요 단위 (1인당 또는 강의실당)"
 
 msgid "Provisional enrollment"
-msgstr "잠정 인원"
+msgstr "인원 잠정 여부"
 
 msgid "Period split"
 msgstr "교시 분할"
@@ -696,8 +681,8 @@ msgstr "수업 유형"
 msgid "Equipment scope"
 msgstr "장비 필요 단위"
 
-msgid "Schedule checked"
-msgstr "일정 확인일"
+msgid "Schedule checked for this term"
+msgstr "이 학기 외부 일정 확인일"
 
 msgid "Start time"
 msgstr "시작 시각"
@@ -724,25 +709,25 @@ msgid "Review values"
 msgstr "결과 검토"
 
 msgid "Choose or drop an Auler workbook to validate it on this PC."
-msgstr "Auler 표준 파일을 선택하거나 놓으면 이 PC에서 검사합니다."
+msgstr "Auler 표준 엑셀 파일(.xlsx)을 선택하거나 끌어다 놓으면 이 PC에서 바로 검사합니다."
 
 msgid "Choose XLSX file"
-msgstr "XLSX 파일 선택"
+msgstr "엑셀 파일 선택"
 
 msgid "Save standard template"
-msgstr "표준 양식 저장"
+msgstr "표준 엑셀 양식 받기"
 
 msgid "Enter data directly"
 msgstr "직접 입력"
 
 msgid "Converted draft"
-msgstr "변환된 초안"
+msgstr "반영할 항목 목록"
 
 msgid "Original input"
-msgstr "원본 입력"
+msgstr "원본 내용"
 
 msgid "Values after conversion"
-msgstr "변환된 값"
+msgstr "반영될 내용"
 
 msgid "Check before applying"
 msgstr "적용 전 확인"
@@ -751,28 +736,28 @@ msgid "Compare with current data"
 msgstr "현재 자료와 다시 비교"
 
 msgid "Load corrected workbook"
-msgstr "수정한 파일 불러오기"
+msgstr "수정한 엑셀 다시 불러오기"
 
 msgid "Keep review draft"
-msgstr "검토 초안 보관"
+msgstr "검토함에 보관"
 
 msgid "Apply selected ({0})"
 msgstr "선택 항목 적용 ({0})"
 
 msgid "The workbook matches the Auler template."
-msgstr "Auler 표준 양식 검사를 통과했습니다."
+msgstr "Auler 표준 엑셀 양식 검사를 통과했습니다."
 
 msgid "Check the workbook against the standard template."
-msgstr "파일을 표준 양식과 대조해 확인하세요."
+msgstr "엑셀 파일 내용이 표준 양식과 맞는지 확인하세요."
 
 msgid "The XLSX file could not be read. Check that the file opens in Excel."
-msgstr "XLSX를 읽지 못했습니다. Excel에서 파일이 열리는지 확인하세요."
+msgstr "엑셀(.xlsx) 파일을 읽지 못했습니다. 엑셀에서 정상적으로 열리는지 확인하세요."
 
 msgid "Choose an XLSX workbook."
-msgstr "XLSX 파일을 선택하세요."
+msgstr "엑셀(.xlsx) 파일을 선택하세요."
 
 msgid "The data used for this draft changed. Compare the draft with current data."
-msgstr "초안의 기준자료가 변경됐습니다. 현재 자료와 다시 비교하세요."
+msgstr "이 초안을 만든 뒤 기존 자료가 변경되었습니다. '현재 자료와 다시 비교'를 눌러 확인하세요."
 
 msgid "Check the issues in this draft before applying changes."
 msgstr "적용 전에 초안의 확인 항목을 검토하세요."
@@ -781,7 +766,7 @@ msgid "This term is finalized. Open a correction draft before applying changes."
 msgstr "확정된 학기입니다. 수정용 초안을 연 뒤 적용하세요."
 
 msgid "Review the selected rows and include any records they depend on."
-msgstr "선택 항목과 그 항목이 참조하는 기록을 함께 확인하세요."
+msgstr "선택한 항목과 먼저 등록되어야 하는 관련 항목을 함께 선택하세요."
 
 msgid "Undone"
 msgstr "실행 취소됨"
@@ -790,7 +775,7 @@ msgid "New"
 msgstr "신규"
 
 msgid "Update"
-msgstr "갱신"
+msgstr "수정"
 
 msgid "Term setup"
 msgstr "학기 설정"
@@ -826,14 +811,14 @@ msgid "Choose a workbook for {0}, or switch to the workbook’s term."
 msgstr "{0} 파일을 선택하거나 파일의 학기로 전환하세요."
 
 msgid "New {0} · Update {1} · Unchanged {2} · Needs review {3} · Errors {4}"
-msgstr "신규 {0} · 갱신 {1} · 동일 {2} · 확인 필요 {3} · 오류 {4}"
+msgstr "신규 {0} · 수정 {1} · 동일 {2} · 확인 필요 {3} · 오류 {4}"
 
 msgid "Applied {n} selected row."
 msgid_plural "Applied {n} selected rows."
 msgstr[0] "선택한 {n}개 행을 적용했습니다."
 
 msgid "Select {0} prerequisite rows for this record."
-msgstr "이 항목을 적용하려면 참조하는 행 {0}개도 선택하세요."
+msgstr "이 항목을 반영하려면 먼저 등록되어야 하는 관련 항목 {0}개도 함께 선택하세요."
 
 msgid "Check worksheet {0}. The template requires it exactly once."
 msgstr "{0} 시트를 확인하세요. 양식에 한 개만 있어야 합니다."
@@ -851,31 +836,31 @@ msgid "Edit calendar entries one at a time."
 msgstr "교시표 항목은 한 번에 하나씩 수정하세요."
 
 msgid "This record will be removed when you confirm."
-msgstr "확인하면 이 기록이 삭제됩니다."
+msgstr "확인하면 이 항목이 삭제됩니다."
 
 msgid "Check the format and value of this field."
 msgstr "이 항목의 형식과 값을 확인하세요."
 
 msgid "Placements or constraints use this period or a later period."
-msgstr "이 교시나 이후 교시를 사용 중인 배치 또는 조건이 있습니다."
+msgstr "이 교시나 이후 교시를 사용 중인 수업 배정 또는 편성 조건이 있습니다."
 
 msgid "A new record identifier could not be allocated."
-msgstr "새 기록의 식별 번호를 지정할 수 없습니다."
+msgstr "새 항목 번호를 생성할 수 없습니다."
 
 msgid "This record is in use. Review the affected records before deleting it."
-msgstr "다른 기록에서 사용 중입니다. 영향을 받는 항목을 먼저 확인하세요."
+msgstr "다른 자료에서 사용 중인 항목입니다. 영향을 받는 항목을 먼저 확인하세요."
 
 msgid "A record with this code already exists."
-msgstr "이 코드로 등록된 기록이 이미 있습니다."
+msgstr "이미 등록된 코드입니다."
 
 msgid "The workspace changed. Close the editor and reopen the current record."
-msgstr "작업공간이 변경되었습니다. 편집을 닫고 최신 기록을 열어 주세요."
+msgstr "자료가 변경되었습니다. 편집 창을 닫고 다시 열어 주세요."
 
 msgid "Changes were saved. Reopen the workspace to reload them."
-msgstr "변경을 저장했습니다. 다시 불러오려면 작업공간을 열어 주세요."
+msgstr "변경 내용은 저장되었지만 화면을 새로 불러오지 못했습니다. 학과 파일을 다시 열어 주세요."
 
 msgid "A related record in this workspace"
-msgstr "이 작업공간의 관련 기록"
+msgstr "연결된 다른 자료"
 
 msgid "Select {0}"
 msgstr "{0} 선택"
@@ -896,25 +881,25 @@ msgid "Course code"
 msgstr "학수번호"
 
 msgid "Instructor codes (separated by ;)"
-msgstr "교원 코드 (;로 구분)"
+msgstr "담당 교원 코드 (여러 명은 ;로 구분, 예: P01; P02)"
 
 msgid "Groups (code and yes/no; separate groups with ;)"
-msgstr "수강 집단 (코드와 필수 여부 예/아니오, 집단은 ;로 구분)"
+msgstr "수강 대상 (코드 필수여부, 예: Y2 예; Y3 아니오)"
 
 msgid "Provisional enrollment (yes/no)"
-msgstr "인원 잠정 여부 (예/아니오)"
+msgstr "수강 인원 미확정(잠정) 여부 (예/아니오)"
 
 msgid "Period split (e.g. 2+1)"
-msgstr "교시 분할 (예 2+1)"
+msgstr "교시 분할 (예: 2+1)"
 
 msgid "Class type (lecture, lab or mixed)"
-msgstr "수업 유형 (이론, 실습, 혼합)"
+msgstr "수업 유형 (이론, 실습, 이론+실습)"
 
 msgid "Room type"
 msgstr "강의실 유형"
 
 msgid "Equipment needs (code quantity; …)"
-msgstr "필수 장비 (코드 수량, ;로 구분)"
+msgstr "필요 장비 (예: PC 1; PROJ 1)"
 
 msgid "Name"
 msgstr "이름"
@@ -932,19 +917,16 @@ msgid "Total seats"
 msgstr "총 좌석"
 
 msgid "Available seats"
-msgstr "가용 좌석"
+msgstr "사용 가능 좌석"
 
 msgid "Shared room"
 msgstr "공용실"
 
-msgid "Schedule checked (YYYY-MM-DD)"
-msgstr "일정 확인일 (YYYY-MM-DD)"
+msgid "Schedule checked for this term (YYYY-MM-DD)"
+msgstr "이 학기 외부 일정 확인일 (YYYY-MM-DD)"
 
 msgid "Equipment (code owned available [from until]; …)"
-msgstr "장비 (코드 보유 가용 [점검 시작일 종료일], ;로 구분)"
-
-msgid "Equipment scope (per_person or per_room)"
-msgstr "장비 필요 단위 (1인당 또는 강의실당)"
+msgstr "보유 장비 (예: PC 32 30 또는 PC 32 30 2027-04-01 2027-04-05, ;로 구분)"
 
 msgid "Label"
 msgstr "표시 이름"
@@ -954,9 +936,6 @@ msgstr "시작 시각 (HH:MM)"
 
 msgid "End time (HH:MM)"
 msgstr "종료 시각 (HH:MM)"
-
-msgid "Export data"
-msgstr "기준자료 내보내기"
 
 msgid "Add record"
 msgstr "자료 추가"
@@ -968,7 +947,7 @@ msgid "Instructors"
 msgstr "교원"
 
 msgid "Student groups"
-msgstr "수강 집단"
+msgstr "수강 대상"
 
 msgid "Rooms & equipment"
 msgstr "강의실·장비"
@@ -1100,35 +1079,35 @@ msgid "Upcoming step"
 msgstr "다음 단계"
 
 msgid "Only selected valid rows apply. Records missing from the workbook are kept."
-msgstr "선택한 유효 행만 적용합니다. 파일에 없는 기존 자료는 그대로 유지합니다."
+msgstr "체크한 항목만 반영됩니다. 엑셀에 없는 기존 자료는 지워지지 않고 유지됩니다."
 
 msgid "Review remaining rows"
 msgstr "남은 행 검토"
 
 msgid "Submitted values"
-msgstr "제출된 값"
+msgstr "제안된 내용"
 
 msgid "Hard constraint"
-msgstr "필수 제약"
+msgstr "필수 조건"
 
 msgid "Soft constraint"
-msgstr "선호 제약"
+msgstr "선호 조건"
 
 msgid "Pending confirmation"
 msgstr "확인 대기"
 
 msgid "Effect on current placements"
-msgstr "현재 배치에 미치는 영향"
+msgstr "현재 배정된 수업에 미치는 영향"
 
 msgid "No current placements are affected."
-msgstr "영향을 받는 배치가 없습니다."
+msgstr "영향을 받는 배정 수업이 없습니다."
 
 msgid "{n} current placement affected"
 msgid_plural "{n} current placements affected"
-msgstr[0] "현재 배치 {n}건에 영향"
+msgstr[0] "현재 배정된 수업 {n}건에 영향"
 
 msgid "Weekly constraint grid"
-msgstr "주간 편성 조건 격자"
+msgstr "주간 편성 조건 표"
 
 msgid "Constraint details"
 msgstr "조건 상세"
@@ -1140,7 +1119,7 @@ msgid "Pending requests take effect after confirmation."
 msgstr "확인 후 편성에 적용됩니다."
 
 msgid "Student group"
-msgstr "수강 집단"
+msgstr "수강 대상"
 
 msgid "Target type"
 msgstr "대상 유형"
@@ -1152,7 +1131,7 @@ msgid "Confirmed and used for scheduling"
 msgstr "조건을 확인하고 편성에 적용"
 
 msgid "Weight (1 to 10)"
-msgstr "가중치(1~10)"
+msgstr "중요도 (1~10, 높을수록 우선)"
 
 msgid "Leave both dates blank for the whole term."
 msgstr "학기 전체에 적용하려면 두 날짜를 비워 두세요."
@@ -1173,7 +1152,7 @@ msgid "Day"
 msgstr "요일"
 
 msgid "Clock times"
-msgstr "시각"
+msgstr "시각 기준"
 
 msgid "Time format"
 msgstr "시간 형식"
@@ -1203,7 +1182,7 @@ msgid "Remove constraint"
 msgstr "조건 삭제"
 
 msgid "Hard and soft constraints and pending requests"
-msgstr "필수 제약, 선호 제약, 확인 대기 요청"
+msgstr "교원·강의실별 필수·선호 조건 및 확인 대기 요청"
 
 msgid "Add constraint"
 msgstr "조건 추가"
@@ -1251,7 +1230,7 @@ msgid "Choose hard or soft before confirming."
 msgstr "조건을 확인하려면 필수 또는 선호를 선택하세요."
 
 msgid "Choose a whole number from 1 to 10 for a soft constraint."
-msgstr "선호 조건의 가중치를 1~10 사이의 정수로 입력하세요."
+msgstr "선호 조건의 중요도는 1~10 사이의 숫자로 입력하세요."
 
 msgid "{0} · Period {1}"
 msgstr "{0} · {1}교시"
@@ -1275,10 +1254,10 @@ msgid "Removed constraint"
 msgstr "편성 조건 삭제"
 
 msgid "Use the grid to toggle periods. Edit exact clock times in the time list."
-msgstr "격자에서 교시를 켜거나 끌 수 있습니다. 시각 범위는 시간 목록에서 편집하세요."
+msgstr "표에서 교시를 눌러 선택하거나 해제할 수 있습니다. 구체적인 시각 범위는 오른쪽 시간 목록에서 편집하세요."
 
 msgid "Select a cell to inspect a condition. Select again to cycle through matches."
-msgstr "셀을 선택해 조건을 확인하세요. 다시 선택하면 같은 셀의 다음 조건이 열립니다."
+msgstr "칸을 클릭하면 해당 시간의 조건을 볼 수 있습니다. 여러 조건이 있으면 다시 클릭해 차례로 확인하세요."
 
 msgid "All {0}"
 msgstr "전체 {0}"
@@ -1299,7 +1278,7 @@ msgid "This time range is already listed."
 msgstr "이미 목록에 있는 시간 범위입니다."
 
 msgid "A locked placement is affected. It stays in place when you save."
-msgstr "잠긴 배치에 영향을 주는 조건입니다. 저장해도 배치 위치는 유지됩니다."
+msgstr "잠긴 수업에 영향을 주는 조건입니다. 저장해도 잠긴 수업의 시간은 바뀌지 않습니다."
 
 msgid "No time set"
 msgstr "시간 미지정"
@@ -1318,7 +1297,7 @@ msgid "Add avoided period"
 msgstr "피할 교시로 추가"
 
 msgid "Add, update or cancel the time edit to use the grid."
-msgstr "격자를 사용하려면 수정 중인 시간 범위를 추가하거나 반영하세요. 취소할 수도 있습니다."
+msgstr "표를 클릭하려면 오른쪽에서 수정 중인 시간 범위를 먼저 추가·변경하거나 취소하세요."
 
 msgid "Unavailable"
 msgstr "배정 불가"
@@ -1327,64 +1306,64 @@ msgid "External check needed"
 msgstr "외부 확인 필요"
 
 msgid "Preference warning"
-msgstr "선호 경고"
+msgstr "선호 조건 주의"
 
 msgid "Select a class or an unassigned meeting."
-msgstr "수업 카드나 미배정 배치 단위를 선택하세요."
+msgstr "시간표의 수업 카드나 왼쪽 미배정 수업을 선택하세요."
 
 msgid "Unlock this placement to change its time or room."
-msgstr "시간이나 강의실을 바꾸려면 배치 잠금을 해제하세요."
+msgstr "시간이나 강의실을 바꾸려면 먼저 잠금을 해제하세요."
 
 msgid "Hide alternatives"
 msgstr "대안 닫기"
 
 msgid "Choose location"
-msgstr "배정 위치 선택"
+msgstr "시간·강의실 선택"
 
 msgid "Start period"
 msgstr "시작 교시"
 
 msgid "Room alternatives"
-msgstr "강의실 대안"
+msgstr "배정 가능한 강의실"
 
 msgid "Add rooms in Data to review placement options."
-msgstr "배정 위치를 검토하려면 기준자료에서 강의실을 추가하세요."
+msgstr "수업을 배정하려면 먼저 기준자료에서 강의실을 등록하세요."
 
 msgid "Preview placement in {0}"
-msgstr "{0} 배치 미리보기"
+msgstr "{0} 배정 미리보기"
 
 msgid "Placement preview"
-msgstr "배치 미리보기"
+msgstr "배정 변경 미리보기"
 
 msgid "Proposed location"
-msgstr "변경할 위치"
+msgstr "변경할 시간·강의실"
 
 msgid "Apply placement"
-msgstr "배치 적용"
+msgstr "배정 적용"
 
 msgid "Schedule result"
 msgstr "편성 결과"
 
 msgid "Cancelling local scheduling…"
-msgstr "로컬 편성 취소 중…"
+msgstr "자동 편성 취소 중…"
 
 msgid "This runs on your PC. Review the result before applying it to the draft."
-msgstr "이 PC에서 계산합니다. 초안에 적용하기 전에 결과를 검토하세요."
+msgstr "잠긴 수업은 그대로 두고 이 PC에서 자동 배정합니다. 적용 전 결과를 미리 확인할 수 있습니다."
 
 msgid "All meetings"
-msgstr "전체 배치 단위"
+msgstr "전체 수업 (잠긴 수업 제외)"
 
 msgid "Unassigned meetings"
-msgstr "미배정 배치 단위"
+msgstr "미배정 수업만"
 
 msgid "Selected meeting"
-msgstr "선택한 배치 단위"
+msgstr "선택한 수업만"
 
 msgid "Schedule scope"
 msgstr "편성 범위"
 
 msgid "Select a meeting before using this scope."
-msgstr "이 범위를 사용하려면 배치 단위를 먼저 선택하세요."
+msgstr "이 범위를 사용하려면 먼저 시간표에서 수업을 하나 선택하세요."
 
 msgid "Proposed schedule changes"
 msgstr "제안된 편성 변경"
@@ -1405,13 +1384,13 @@ msgid "View filter"
 msgstr "보기 필터"
 
 msgid "Weekly grid"
-msgstr "주간 격자"
+msgstr "주간 표 보기"
 
 msgid "No unassigned meetings in this view."
 msgstr "이 보기에 미배정 항목이 없습니다."
 
 msgid "No placements in this view."
-msgstr "이 보기에 배치된 수업이 없습니다."
+msgstr "이 보기에 배정된 수업이 없습니다."
 
 msgid "No time assigned"
 msgstr "시간 미배정"
@@ -1423,28 +1402,28 @@ msgid "The draft changed. Review a new preview before applying."
 msgstr "초안이 바뀌었습니다. 새 미리보기를 검토한 다음 적용하세요."
 
 msgid "Local scheduling stopped. Start it again to retry."
-msgstr "로컬 편성이 중단되었습니다. 편성을 다시 실행하세요."
+msgstr "자동 편성이 중단되었습니다. 다시 실행해 주세요."
 
 msgid "Preparing local scheduling…"
-msgstr "로컬 편성 준비 중…"
+msgstr "자동 편성 준비 중…"
 
 msgid "Resolve conflicts in locked or fixed placements before applying a result."
-msgstr "결과를 적용하려면 잠겼거나 고정된 배치의 충돌을 먼저 해결하세요."
+msgstr "결과를 적용하려면 잠긴 수업의 충돌을 먼저 해결하세요."
 
 msgid "Placed meeting"
-msgstr "배치 적용"
+msgstr "수업 배정"
 
 msgid "Locked meeting"
-msgstr "배치 잠금"
+msgstr "수업 잠금"
 
 msgid "Unlocked meeting"
-msgstr "배치 잠금 해제"
+msgstr "수업 잠금 해제"
 
 msgid "Applied schedule result"
 msgstr "편성 결과 적용"
 
-msgid "{0} · Part {1}"
-msgstr "{0} · 배치 {1}"
+msgid "{0} · Meeting {1}"
+msgstr "{0} · 주간 {1}회차"
 
 msgid "{0} · Need {1}, available {2}"
 msgstr "{0} · 필요 {1}, 사용 가능 {2}"
@@ -1453,7 +1432,7 @@ msgid "Draft v{0} · Locked {1} · Hard conditions {2} · Soft conditions {3}"
 msgstr "초안 v{0} · 잠금 {1}건 · 필수 조건 {2}건 · 선호 조건 {3}건"
 
 msgid "{0} · {1} ms · Best result {2}/{3} placed"
-msgstr "{0} · {1}ms · 최선 결과 {2}/{3}건 배치"
+msgstr "{0} · {1}ms · 현재 {2}/{3}건 배정"
 
 msgid "Preparing"
 msgstr "준비 중"
@@ -1462,10 +1441,10 @@ msgid "Improving preferences"
 msgstr "선호 조건 개선 중"
 
 msgid "Searching"
-msgstr "탐색 중"
+msgstr "배정 조합 찾는 중"
 
 msgid "{0} · {1} placed · {2} unassigned"
-msgstr "{0} · 배치 {1}건 · 미배정 {2}건"
+msgstr "{0} · 배정 {1}건 · 미배정 {2}건"
 
 msgid "Scheduling cancelled"
 msgstr "편성 취소됨"
@@ -1474,19 +1453,19 @@ msgid "Time limit reached"
 msgstr "시간 제한에 도달함"
 
 msgid "No complete result"
-msgstr "완전한 배치 해 없음"
+msgstr "모든 수업을 배정하지 못함"
 
 msgid "Scheduling complete"
 msgstr "편성 완료"
 
 msgid "Hard conflicts {0} → {1} · Unassigned {2} → {3} · Preference cost {4} → {5} · Locked placements kept {6}"
-msgstr "필수 충돌 {0} → {1} · 미배정 {2} → {3} · 선호 위반 점수 {4} → {5} · 잠긴 배치 {6}건 유지"
+msgstr "배정 충돌 {0} → {1} · 미배정 {2} → {3} · 선호 미반영 점수 {4} → {5} · 잠긴 수업 {6}건 유지"
 
 msgid "Fixed or locked placements need review"
-msgstr "고정·잠긴 배치 확인 필요"
+msgstr "잠긴 수업 충돌 확인 필요"
 
 msgid "No valid time and room combination"
-msgstr "유효한 시간과 강의실 조합 없음"
+msgstr "조건에 맞는 빈 시간·강의실 없음"
 
 msgid "Unassigned when time ran out"
 msgstr "시간 제한까지 미배정"
@@ -1498,7 +1477,7 @@ msgid "Conflicts with other meetings"
 msgstr "다른 수업과 충돌"
 
 msgid "The meeting spans a registered break."
-msgstr "배치가 등록된 휴게시간을 넘습니다."
+msgstr "수업 시간이 휴게시간(점심시간 등)과 겹칩니다."
 
 msgid "Choose a registered room."
 msgstr "등록된 강의실을 선택하세요."
@@ -1528,16 +1507,16 @@ msgid "Room turnaround is too short"
 msgstr "강의실 준비 시간 부족"
 
 msgid "Outside the condition’s allowed times"
-msgstr "편성 조건에 해당하는 제한 시간"
+msgstr "피하기로 설정된 시간대"
 
 msgid "The section is unavailable."
 msgstr "분반을 찾을 수 없습니다."
 
 msgid "Select a teaching day and a period that fits the meeting."
-msgstr "수업 요일과 필요한 시수를 수용할 수 있는 교시를 선택하세요."
+msgstr "수업 요일과 연속 시수가 들어갈 수 있는 교시를 선택하세요."
 
 msgid "Choose a day and period in Details or select an empty grid cell."
-msgstr "상세에서 요일과 교시를 선택하거나 격자의 빈 칸을 선택하세요."
+msgstr "오른쪽 상세 패널에서 요일·교시를 고르거나 시간표의 빈 칸을 클릭하세요."
 
 msgid "{0} → {1}"
 msgstr "{0} → {1}"
@@ -1550,19 +1529,19 @@ msgstr "이동"
 
 msgid "Applying this result leaves {n} previously placed meeting unassigned."
 msgid_plural "Applying this result leaves {n} previously placed meetings unassigned."
-msgstr[0] "이 결과를 적용하면 기존 배치 {n}건이 미배정으로 바뀝니다."
+msgstr[0] "이 결과를 적용하면 기존에 배정된 수업 {n}건이 미배정으로 바뀝니다."
 
 msgid "Other rooms at this time"
 msgstr "이 시간의 다른 강의실"
 
 msgid "Choose a slot within the weekly grid."
-msgstr "주간 격자 안의 시간대를 선택하세요."
+msgstr "시간표 범위 안의 요일과 교시를 선택하세요."
 
 msgid "The current draft was kept."
 msgstr "현재 초안을 유지했습니다."
 
 msgid "Resolve the placement checks before applying this result."
-msgstr "결과를 적용하려면 배치 점검 항목을 먼저 해결하세요."
+msgstr "결과를 적용하려면 배정 점검 항목을 먼저 해결하세요."
 
 msgid "{n} period"
 msgid_plural "{n} periods"
@@ -1582,10 +1561,10 @@ msgstr "기타 유형"
 
 msgid "{n} available seat"
 msgid_plural "{n} available seats"
-msgstr[0] "사용 가능 좌석 {n}개"
+msgstr[0] "사용 가능 좌석 {n}석"
 
 msgid "Review proposed data, conditions and timetable changes"
-msgstr "자료·편성 조건·배치 변경 제안을 확인합니다."
+msgstr "가져온 기초자료·편성 조건·수업 배정 변경 제안을 검토하고 반영합니다."
 
 msgid "Review filters"
 msgstr "검토함 필터"
@@ -1594,7 +1573,7 @@ msgid "Unassigned {0}"
 msgstr "미배정 {0}"
 
 msgid "Hard conflicts {0}"
-msgstr "필수 충돌 {0}"
+msgstr "배정 충돌 {0}"
 
 msgid "Review tasks"
 msgstr "검토 작업"
@@ -1603,7 +1582,7 @@ msgid "No review drafts match this filter."
 msgstr "이 필터에 해당하는 검토 초안이 없습니다."
 
 msgid "Reference version"
-msgstr "참조 버전"
+msgstr "작성 기준 버전"
 
 msgid "Created"
 msgstr "생성 시각"
@@ -1618,7 +1597,7 @@ msgid "Required checks"
 msgstr "필수 점검"
 
 msgid "Missing locked placements"
-msgstr "누락된 잠금 배치"
+msgstr "누락된 잠긴 수업"
 
 msgid "Check room schedules"
 msgstr "강의실 일정 확인"
@@ -1627,10 +1606,10 @@ msgid "Remaining warnings"
 msgstr "남은 경고"
 
 msgid "Preference warnings"
-msgstr "선호 경고"
+msgstr "선호 조건 주의"
 
 msgid "Provisional placements"
-msgstr "잠정 인원 배치"
+msgstr "인원 미확정(잠정) 수업"
 
 msgid "Finalized timetable"
 msgstr "시간표 확정본"
@@ -1648,13 +1627,13 @@ msgid "Create correction draft"
 msgstr "수정용 초안 만들기"
 
 msgid "Finalized placements"
-msgstr "확정된 배치"
+msgstr "확정된 수업 배정"
 
 msgid "Placements"
-msgstr "배치 수"
+msgstr "배정 수업 수"
 
 msgid "Locked placements"
-msgstr "잠긴 배치"
+msgstr "잠긴 수업"
 
 msgid "Version for export"
 msgstr "출력 버전"
@@ -1675,13 +1654,13 @@ msgid "Back to review"
 msgstr "검토함으로 돌아가기"
 
 msgid "Reject the selected rows?"
-msgstr "선택한 행을 거절할까요?"
+msgstr "선택한 항목을 반영하지 않고 제외할까요?"
 
 msgid "Cancel this review draft?"
 msgstr "이 검토 초안을 취소할까요?"
 
 msgid "Reject selected"
-msgstr "선택 항목 거절"
+msgstr "선택 항목 제외"
 
 msgid "Cancel draft"
 msgstr "초안 취소"
@@ -1702,7 +1681,7 @@ msgid "Constraints {0}"
 msgstr "조건 {0}"
 
 msgid "Placements {0}"
-msgstr "배치 {0}"
+msgstr "배정 {0}"
 
 msgid "Complete {0}"
 msgstr "완료 {0}"
@@ -1714,7 +1693,7 @@ msgid "Only selected valid changes apply."
 msgstr "선택한 유효 변경만 적용합니다."
 
 msgid "Finalization saves a read-only version. Use a correction draft for later edits."
-msgstr "확정하면 읽기 전용 버전이 저장됩니다. 이후 변경은 수정용 초안에서 합니다."
+msgstr "확정하면 수정할 수 없는 확정본으로 저장됩니다. 나중에 수정하려면 '수정용 초안 만들기'를 사용하세요."
 
 msgid "Review draft details"
 msgstr "검토 초안 상세"
@@ -1774,7 +1753,7 @@ msgid "English"
 msgstr "영어"
 
 msgid "Layout"
-msgstr "배치 형식"
+msgstr "출력 형식"
 
 msgid "Page orientation"
 msgstr "용지 방향"
@@ -1789,7 +1768,7 @@ msgid "Display fields"
 msgstr "표시 항목"
 
 msgid "The JSON file contains the timetable and reference data, including instructor names, departments, class sizes, and the conditions you select."
-msgstr "JSON 파일에 시간표와 교원 이름·소속, 분반 인원을 포함한 기준자료, 선택한 조건이 들어갑니다."
+msgstr "인수인계 파일(.json)에 확정 시간표, 기초자료(교원명·소속·수강 인원), 선택한 편성 조건이 함께 저장됩니다."
 
 msgid "Open saved PDF for printing"
 msgstr "저장한 PDF 열기"
@@ -1797,8 +1776,14 @@ msgstr "저장한 PDF 열기"
 msgid "Preparing output…"
 msgstr "출력 준비 중…"
 
+msgid "Cancelling output…"
+msgstr "출력 취소 중…"
+
+msgid "Output cancelled."
+msgstr "출력을 취소했습니다."
+
 msgid "Save handover file"
-msgstr "인계 파일 저장"
+msgstr "인수인계 파일 저장"
 
 msgid "Save file"
 msgstr "파일 저장"
@@ -1822,13 +1807,13 @@ msgid "{0} / {1}"
 msgstr "{0} / {1}"
 
 msgid "Private notes, request reasons, and access tokens are excluded."
-msgstr "비공개 메모, 요청 사유, 접근 토큰은 제외됩니다."
+msgstr "비공개 메모, 요청 원문, 로그인 인증 정보는 포함되지 않습니다."
 
 msgid "There are no confirmed conditions in this version."
 msgstr "이 버전에는 확인된 조건이 없습니다."
 
 msgid "There are no scheduled classes in this view."
-msgstr "이 보기에는 배치된 수업이 없습니다."
+msgstr "이 보기에 배정된 수업이 없습니다."
 
 msgid "Generate preview"
 msgstr "미리보기 만들기"
@@ -1852,7 +1837,7 @@ msgid "Course name"
 msgstr "과목명"
 
 msgid "Grid"
-msgstr "격자"
+msgstr "시간표(표)"
 
 msgid "List"
 msgstr "목록"
@@ -1872,11 +1857,8 @@ msgstr "출력 작업이 중단됐습니다. 다시 시도하세요."
 msgid "Choose a .{0} file."
 msgstr ".{0} 파일을 선택하세요."
 
-msgid "Preparing preview…"
-msgstr "미리보기 준비 중…"
-
 msgid "Generate a preview to check the page layout before saving."
-msgstr "저장하기 전에 미리보기를 만들어 쪽 배치를 확인하세요."
+msgstr "저장하기 전에 '미리보기 만들기'로 인쇄 모양을 먼저 확인하세요."
 
 msgid "Example school CSV profile"
 msgstr "학교 제출 CSV 예시"
@@ -1891,22 +1873,22 @@ msgid "Active school profile"
 msgstr "현재 양식"
 
 msgid "Open profile JSON"
-msgstr "양식 JSON 열기"
+msgstr "학교 양식 열기 (.json)"
 
 msgid "Use example profile"
 msgstr "예시 양식 사용"
 
 msgid "File encoding"
-msgstr "파일 인코딩"
+msgstr "문자 인코딩"
 
 msgid "Header row included"
-msgstr "머리글 포함"
+msgstr "첫 줄 제목(머리글) 포함"
 
 msgid "No header row"
-msgstr "머리글 없음"
+msgstr "첫 줄 제목 없음"
 
 msgid "The CSV includes all scheduled classes in this final version."
-msgstr "이 확정본에 배치된 모든 수업을 CSV에 포함합니다."
+msgstr "이 확정본에 배정된 모든 수업을 제출용 CSV에 포함합니다."
 
 msgid "Save submission CSV"
 msgstr "제출 CSV 저장"
@@ -1918,19 +1900,19 @@ msgid "{0} submission rows"
 msgstr "제출 {0}행"
 
 msgid "Save example JSON"
-msgstr "예시 JSON 저장"
+msgstr "양식 예시 저장 (.json)"
 
 msgid "Backup & Restore"
 msgstr "백업·복원"
 
 msgid "Workspace storage"
-msgstr "작업공간 저장소"
+msgstr "백업·복원"
 
 msgid "Create or restore a full workspace copy."
-msgstr "작업공간 전체를 백업하거나 복원합니다."
+msgstr "학과 파일 전체를 백업하거나 백업 파일에서 복원합니다."
 
 msgid "Checking workspace copy…"
-msgstr "작업공간 복사본 확인 중…"
+msgstr "백업·복원 파일 확인 중…"
 
 msgid "Verified copy saved to {0}"
 msgstr "검증한 복원본을 저장했습니다. {0}"
@@ -1942,19 +1924,19 @@ msgid "Verified backup saved to {0}"
 msgstr "검증한 백업을 저장했습니다. {0}"
 
 msgid "Current workspace"
-msgstr "현재 작업공간"
+msgstr "현재 학과 파일"
 
 msgid "A full backup includes private notes and change history. Windows restricts the backup file to this account."
-msgstr "전체 백업에는 비공개 메모와 변경 이력이 포함됩니다. Windows에서 현재 계정만 백업 파일을 열 수 있습니다."
+msgstr "전체 백업에는 비공개 메모와 변경 이력이 포함되며, 보안을 위해 현재 Windows 계정에서만 열 수 있습니다."
 
 msgid "Save workspace backup"
-msgstr "작업공간 백업 저장"
+msgstr "학과 파일 백업 저장"
 
 msgid "Restore a backup"
 msgstr "백업 복원"
 
 msgid "Choose a backup and a new workspace file. Auler checks the copy before you open it."
-msgstr "백업과 새 작업공간 파일을 선택하세요. 복원본을 열기 전에 Auler가 검사합니다."
+msgstr "복원할 백업 파일과 새로 저장할 학과 파일 위치를 선택하세요. 열기 전에 손상 여부를 자동으로 검사합니다."
 
 msgid "Restore to new file"
 msgstr "새 파일로 복원"
@@ -1963,7 +1945,7 @@ msgid "Verified restored workspace"
 msgstr "복원본 확인"
 
 msgid "Database integrity and record counts match the backup."
-msgstr "데이터베이스 무결성 검사를 통과했고 백업과 기록 수가 일치합니다."
+msgstr "복원 파일에 손상이 없으며, 저장된 항목 수가 백업 원본과 모두 일치합니다."
 
 msgid "Keep working"
 msgstr "현재 화면으로 돌아가기"
@@ -1975,7 +1957,7 @@ msgid "Semesters"
 msgstr "학기"
 
 msgid "Scheduled meetings"
-msgstr "배치"
+msgstr "배정 수업"
 
 msgid "Finalized versions"
 msgstr "확정 버전"
@@ -1987,10 +1969,859 @@ msgid "Auler could not protect the copy for this Windows account. Choose another
 msgstr "현재 Windows 계정 전용 권한을 적용할 수 없습니다. 다른 저장 위치를 선택하세요."
 
 msgid "The copy failed its database integrity or record count check."
-msgstr "복사본의 데이터베이스 무결성 또는 기록 수 검사에 실패했습니다."
+msgstr "복원 파일이 손상되었거나 백업 원본과 내용이 일치하지 않습니다."
 
 msgid "The workspace copy stopped. Try again."
-msgstr "작업공간 복사가 중단됐습니다. 다시 시도하세요."
+msgstr "파일 백업·복원 작업이 중단되었습니다. 다시 시도하세요."
 
 msgid "Could not create the workspace copy. {0}"
-msgstr "작업공간 복사본을 만들 수 없습니다. {0}"
+msgstr "백업·복원 파일을 만들 수 없습니다. {0}"
+
+msgid "AI connections"
+msgstr "AI 연결"
+
+msgid "Allowed data and actions"
+msgstr "허용할 자료 및 기능"
+
+msgid "Allowed"
+msgstr "허용됨"
+
+msgid "Allowed semester"
+msgstr "접근할 학기"
+
+msgid "Calendar and periods"
+msgstr "일정 및 교시"
+
+msgid "Change workspace"
+msgstr "다른 파일 열기"
+
+msgid "Choose what external agents can access."
+msgstr "Claude Code·Codex 같은 외부 AI 도구가 볼 수 있는 자료 범위를 설정합니다."
+
+msgid "Client configuration format"
+msgstr "연동할 도구 선택"
+
+msgid "Session name (reported)"
+msgstr "연결된 도구 이름"
+
+msgid "Disconnect to change permissions."
+msgstr "허용 범위를 바꾸려면 연결을 해제하세요."
+
+msgid "Client settings copied."
+msgstr "연동 설정을 복사했습니다."
+
+msgid "Connected"
+msgstr "연결됨"
+
+msgid "Connection closed because the semester changed. Check the permissions before enabling it again."
+msgstr "학기가 바뀌어 연결을 닫았습니다. 다시 켜기 전에 허용 범위를 확인하세요."
+
+msgid "Connection error"
+msgstr "연결 오류"
+
+msgid "Connection status"
+msgstr "연결 상태"
+
+msgid "Connection test"
+msgstr "연결 테스트"
+
+msgid "Copy settings"
+msgstr "설정 복사"
+
+msgid "Could not copy the settings. Check the clipboard and try again."
+msgstr "설정을 복사할 수 없습니다. 클립보드를 확인한 뒤 다시 시도하세요."
+
+msgid "Could not start the local MCP server. Try enabling it again."
+msgstr "외부 AI 연동(MCP)을 시작할 수 없습니다. 다시 켜 보세요."
+
+msgid "Current Windows user only"
+msgstr "현재 Windows 사용자 전용"
+
+msgid "Denied"
+msgstr "거절"
+
+msgid "Disconnect"
+msgstr "연결 해제"
+
+msgid "Enable MCP"
+msgstr "연동 켜기"
+
+msgid "External clients can send provided data to their own models. Changing the workspace or semester closes this connection."
+msgstr "외부 AI 도구로 전달된 자료는 해당 AI 서비스로 전송될 수 있습니다. 학과 파일이나 학기를 바꾸면 연결이 자동으로 해제됩니다."
+
+msgid "Failed"
+msgstr "실패"
+
+msgid "Finalization requires approval in Auler."
+msgstr "시간표 확정은 Auler에서 직접 승인해야 합니다."
+
+msgid "Input format"
+msgstr "자료 입력 형식"
+
+msgid "Last request time"
+msgstr "마지막 요청 시각"
+
+msgid "MCP server"
+msgstr "외부 AI 연동 (MCP)"
+
+msgid "No requests in this connection yet."
+msgstr "이 연결에서 아직 요청이 없습니다."
+
+msgid "Off"
+msgstr "꺼짐"
+
+msgid "Open a workspace to set up MCP."
+msgstr "외부 AI 연동(MCP)은 학과 파일을 연 뒤 설정할 수 있습니다."
+
+msgid "Open review inbox"
+msgstr "검토함 열기"
+
+msgid "Pending review"
+msgstr "검토 대기"
+
+msgid "Recent requests"
+msgstr "최근 요청"
+
+msgid "Reference data"
+msgstr "기준자료 조회"
+
+msgid "Request ID"
+msgstr "요청 ID"
+
+msgid "Rooms and equipment are shared workspace catalogs."
+msgstr "강의실과 장비 기초자료는 이 학과 파일의 모든 학기에서 함께 사용합니다."
+
+msgid "Submit draft"
+msgstr "초안 등록"
+
+msgid "Submit review drafts"
+msgstr "검토용 초안 등록"
+
+msgid "Target workspace"
+msgstr "대상 학과 파일"
+
+msgid "Test connection"
+msgstr "연결 테스트"
+
+msgid "Testing…"
+msgstr "테스트 중…"
+
+msgid "The auler-mcp command is missing. Use the current installer or build the bridge beside Auler."
+msgstr "외부 연동 구성 요소(auler-mcp)를 찾을 수 없습니다. 최신 Auler 설치 파일로 다시 설치해 주세요."
+
+msgid "The local MCP connection did not respond. Disconnect and enable it again."
+msgstr "외부 AI 연동(MCP)에서 응답이 없습니다. 연결을 해제한 뒤 다시 켜 보세요."
+
+msgid "The local MCP connection responded."
+msgstr "외부 AI 연동(MCP)이 정상 응답했습니다."
+
+msgid "Unknown request"
+msgstr "알 수 없는 요청"
+
+msgid "Validate converted input"
+msgstr "변환값 검증"
+
+msgid "Validate input"
+msgstr "입력 검증"
+
+msgid "Waiting for a client"
+msgstr "연결 대기"
+
+msgid "Received {n} review draft from MCP"
+msgid_plural "Received {n} review drafts from MCP"
+msgstr[0] "MCP에서 검토용 자료 초안 {n}건 수신"
+
+msgid "Dismiss"
+msgstr "알림 닫기"
+
+msgid "Session name (reported): {0}"
+msgstr "연결된 도구 이름: {0}"
+
+msgid "Reference version: {0}"
+msgstr "작성 기준 버전: {0}"
+
+msgid "Auler asks before sending any workspace data to ChatGPT."
+msgstr "Auler는 학과 자료를 ChatGPT로 보내기 전에 항상 미리 보여주고 확인을 받습니다."
+
+msgid "Back to AI connections"
+msgstr "AI 연결로 돌아가기"
+
+msgid "Change account"
+msgstr "계정 변경"
+
+msgid "ChatGPT (built-in AI)"
+msgstr "ChatGPT 연결 (앱 내 AI)"
+
+msgid "ChatGPT connected"
+msgstr "ChatGPT 연결됨"
+
+msgid "ChatGPT model"
+msgstr "ChatGPT 모델"
+
+msgid "ChatGPT plan unavailable"
+msgstr "ChatGPT 요금제 사용 불가"
+
+msgid "ChatGPT plan usage is unavailable for this account or workspace. You can continue with local work."
+msgstr "이 계정이나 조직에서는 ChatGPT 요금제를 사용할 수 없습니다. AI 없이 기본 시간표 작업을 계속할 수 있습니다."
+
+msgid "ChatGPT plan usage was declined. You can grant permission in AI connections."
+msgstr "ChatGPT 요금제 사용에 동의하지 않았습니다. AI 연결에서 권한을 다시 설정할 수 있습니다."
+
+msgid "Check available models"
+msgstr "사용 가능한 모델 확인"
+
+msgid "Complete the connection in your browser."
+msgstr "브라우저에서 연결을 완료하세요."
+
+msgid "Connect Claude Code or Codex to selected data in this workspace."
+msgstr "Claude Code나 Codex 같은 외부 AI 도구에 선택한 학과 자료를 연결합니다. (고급 사용자용)"
+
+msgid "Connection cancelled."
+msgstr "연결을 취소했습니다."
+
+msgid "Checking available ChatGPT models…"
+msgstr "사용 가능한 ChatGPT 모델 확인 중…"
+
+msgid "Running the ChatGPT test…"
+msgstr "ChatGPT 테스트 중…"
+
+msgid "Disconnecting ChatGPT…"
+msgstr "ChatGPT 연결 해제 중…"
+
+msgid "Cancelling the ChatGPT connection…"
+msgstr "ChatGPT 연결 취소 중…"
+
+msgid "Cancelling the ChatGPT request…"
+msgstr "ChatGPT 요청 취소 중…"
+
+msgid "ChatGPT request cancelled."
+msgstr "ChatGPT 요청을 취소했습니다."
+
+msgid "ChatGPT test cancelled."
+msgstr "ChatGPT 테스트를 취소했습니다."
+
+msgid "Cancel request"
+msgstr "요청 취소"
+
+msgid "Reading the workbook on this PC…"
+msgstr "이 PC에서 엑셀 파일 읽는 중…"
+
+msgid "Cancelling workbook loading…"
+msgstr "엑셀 파일 읽기 취소 중…"
+
+msgid "Workbook loading cancelled."
+msgstr "엑셀 파일 읽기를 취소했습니다."
+
+msgid "Continue without AI"
+msgstr "AI 없이 계속"
+
+msgid "Could not access Windows Credential Manager for Auler. Close any other Auler connection window and try again."
+msgstr "Windows 로그인 정보 저장소에 접근할 수 없습니다. 열려 있는 다른 Auler 창을 닫고 다시 시도하세요."
+
+msgid "Could not open the browser or receive its response. Try opening it again."
+msgstr "브라우저를 열거나 연결 응답을 받지 못했습니다. 브라우저를 다시 여세요."
+
+msgid "Could not reach ChatGPT. Check your internet connection and try again."
+msgstr "ChatGPT에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
+
+msgid "Could not verify the ChatGPT response. Try again."
+msgstr "ChatGPT 응답을 확인할 수 없습니다. 다시 시도하세요."
+
+msgid "Eligible AI requests use your ChatGPT plan allowance or available credits. Manage app access and usage in ChatGPT settings."
+msgstr "지원되는 AI 요청은 ChatGPT 요금제의 사용량 또는 사용 가능한 크레딧에 반영됩니다. 앱 권한과 사용량은 ChatGPT 설정에서 관리할 수 있습니다."
+
+msgid "Enable ChatGPT plan usage"
+msgstr "ChatGPT 요금제 사용 허용"
+
+msgid "Got it"
+msgstr "확인"
+
+msgid "Manage usage"
+msgstr "사용량 관리"
+
+msgid "MCP (external agents)"
+msgstr "외부 AI 연동 (MCP · 고급)"
+
+msgid "Not connected"
+msgstr "연결되지 않음"
+
+msgid "On"
+msgstr "켜짐"
+
+msgid "Open MCP settings"
+msgstr "외부 AI 연동 설정"
+
+msgid "Plan permission needed"
+msgstr "요금제 사용 동의 필요"
+
+msgid "Reopen browser"
+msgstr "브라우저 다시 열기"
+
+msgid "Sends a short sample request."
+msgstr "연결 확인을 위해 짧은 테스트 문장을 보냅니다."
+
+msgid "Sign-in expired"
+msgstr "연결 만료"
+
+msgid "Signing in and allowing ChatGPT plan usage are separate choices. Local timetable work needs no account."
+msgstr "ChatGPT 로그인과 요금제 사용 동의는 별도로 선택합니다. 기본 시간표 작성·자동 편성은 계정 없이 사용할 수 있습니다."
+
+msgid "Test ChatGPT"
+msgstr "ChatGPT 연결 테스트"
+
+msgid "The browser did not finish connecting in time. Try again."
+msgstr "브라우저에서 제한 시간 내에 연결이 완료되지 않았습니다. 다시 시도하세요."
+
+msgid "The browser returned a different account. Choose the original account or switch accounts."
+msgstr "브라우저에서 다른 계정으로 연결했습니다. 기존 계정을 선택하거나 계정 변경을 이용하세요."
+
+msgid "The ChatGPT connection expired. Connect again."
+msgstr "ChatGPT 연결이 만료되었습니다. 다시 연결하세요."
+
+msgid "The ChatGPT service is temporarily unavailable. Try again later."
+msgstr "ChatGPT 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요."
+
+msgid "The sample ChatGPT response completed."
+msgstr "ChatGPT 예제 요청의 응답을 받았습니다."
+
+msgid "This connection reached a usage limit. Open Manage usage to check it."
+msgstr "이 연결의 사용 한도에 도달했습니다. 사용량 관리에서 확인하세요."
+
+msgid "Use AI when you choose. Local scheduling works offline."
+msgstr "필요할 때만 AI를 연결해 사용하세요. 자동 편성과 시간표 작업은 인터넷 없이도 동작합니다."
+
+msgid "Use your ChatGPT account for approved conversions, scheduling suggestions, and document drafts."
+msgstr "ChatGPT 계정을 연결해 확인한 범위의 자료 변환, 편성 제안, 업무 문서 초안을 요청할 수 있습니다."
+
+msgid "Using ChatGPT plan"
+msgstr "ChatGPT 요금제 사용 중"
+
+msgid "Waiting for browser"
+msgstr "브라우저 연결 대기"
+
+msgid "You are signed in. Enable plan usage to send AI requests."
+msgstr "ChatGPT에 로그인했습니다. AI 요청을 보내려면 요금제 사용에 동의하세요."
+
+msgid "You're using your ChatGPT plan"
+msgstr "ChatGPT 요금제를 사용합니다"
+
+msgid "Another Auler window is using this ChatGPT connection. Try again when it finishes."
+msgstr "다른 Auler 창에서 이 ChatGPT 연결을 사용하고 있습니다. 작업이 끝난 뒤 다시 시도하세요."
+
+msgid "Finishing connection"
+msgstr "연결 완료 중"
+
+msgid "Saving the connection for this Windows account."
+msgstr "현재 Windows 계정에 연결을 저장하고 있습니다."
+
+msgid "Saved ChatGPT account"
+msgstr "저장된 ChatGPT 계정"
+
+msgid "Connect saved account"
+msgstr "저장된 계정 연결"
+
+msgid "Saved account {0}"
+msgstr "저장된 계정 {0}"
+
+msgid "The connection was updated. Auler will retry removing the previous credentials the next time it accesses them."
+msgstr "새 계정으로 연결했습니다. 이전 로그인 정보는 다음 실행 시 자동으로 정리됩니다."
+
+msgid "Could not read the selected workbook or worksheet."
+msgstr "선택한 엑셀 파일 또는 시트를 읽을 수 없습니다."
+
+msgid "The file or selected values are too large. Choose a smaller file or range."
+msgstr "파일이나 선택한 값의 크기가 너무 큽니다. 더 작은 파일이나 범위를 선택하세요."
+
+msgid "Preview a valid cell range, such as A1:D20, before sending."
+msgstr "A1:D20처럼 올바른 셀 범위를 입력한 뒤 범위 미리보기를 실행하세요."
+
+msgid "The selection contains no sendable values."
+msgstr "선택한 범위에 보낼 값이 없습니다."
+
+msgid "The reference version changed. Review the selection again before sending."
+msgstr "기존 자료가 변경되었습니다. 전송하기 전에 선택한 범위를 다시 확인하세요."
+
+msgid "The workbook changed. Choose it again and review the new values."
+msgstr "엑셀 파일이 바뀌었습니다. 파일을 다시 선택하고 새 값을 확인하세요."
+
+msgid "Column {0}"
+msgstr "{0}열"
+
+msgid "Excluded {0} · Formula/error cells skipped {1} · Aliases {2}"
+msgstr "직접 제외 {0}개 · 수식 및 오류 제외 {1}개 · 가명 {2}개"
+
+msgid "Sent labels · {0} / {1}"
+msgstr "전송할 이름 · {0} / {1}"
+
+msgid "Confirm data to send"
+msgstr "ChatGPT에 보낼 자료 확인"
+
+msgid "Convert Excel into a review draft"
+msgstr "엑셀 자료를 검토 초안으로 변환"
+
+msgid "Review the exact values below before sharing them with ChatGPT. Exclude or replace identifying values with aliases."
+msgstr "ChatGPT에 보낼 내용을 아래에서 확인하세요. 이름·연락처 등 개인정보는 제외하거나 가명 처리할 수 있습니다."
+
+msgid "Selected file"
+msgstr "선택한 파일"
+
+msgid "Change file"
+msgstr "파일 변경"
+
+msgid "Worksheet"
+msgstr "시트"
+
+msgid "Cell range"
+msgstr "셀 범위"
+
+msgid "Preview range"
+msgstr "범위 미리보기"
+
+msgid "Include original file and sheet names"
+msgstr "원본 파일명과 시트명 포함"
+
+msgid "Included fields"
+msgstr "포함할 항목"
+
+msgid "Include"
+msgstr "포함"
+
+msgid "Use alias"
+msgstr "가명 처리"
+
+msgid "Data to send"
+msgstr "전송할 내용 미리보기"
+
+msgid "ChatGPT response"
+msgstr "ChatGPT 응답"
+
+msgid "Waiting for ChatGPT…"
+msgstr "ChatGPT 응답 대기 중…"
+
+msgid "Send to ChatGPT"
+msgstr "ChatGPT에 전송"
+
+msgid "Excel with ChatGPT"
+msgstr "ChatGPT로 엑셀 변환"
+
+msgid "Choose an Excel file and review what ChatGPT will receive."
+msgstr "엑셀 파일을 선택한 뒤 ChatGPT에 보낼 자료를 확인합니다."
+
+msgid "Choose file for ChatGPT"
+msgstr "변환할 엑셀 파일 선택"
+
+msgid "Return to data preview"
+msgstr "전송 미리보기로 돌아가기"
+
+msgid "Preparing the local preview…"
+msgstr "이 PC에서 미리보기를 만들고 있습니다…"
+
+msgid "Cell"
+msgstr "셀"
+
+msgid "Local value"
+msgstr "원본 값"
+
+msgid "Sent value"
+msgstr "전송될 값"
+
+msgid "Excluded"
+msgstr "제외됨"
+
+msgid "Compare cells"
+msgstr "셀 비교"
+
+msgid "View JSON"
+msgstr "원문(JSON)"
+
+msgid "Confirmed range {0}"
+msgstr "확정 범위 {0}"
+
+msgid "Merges outside the included cells · {0}"
+msgstr "포함 범위 밖의 병합 {0}개"
+
+msgid "The table still shows the previous range. Preview the edited range to send it."
+msgstr "표에는 아직 이전 범위가 표시되어 있습니다. 수정한 범위를 보내려면 '범위 미리보기'를 눌러 주세요."
+
+msgid "The semester changed. Choose a workbook and review the scope for this semester."
+msgstr "학기가 바뀌었습니다. 파일을 선택하고 새 학기로 보낼 범위를 확인하세요."
+
+msgid "Checking the ChatGPT connection…"
+msgstr "ChatGPT 연결 확인 중…"
+
+msgid "ChatGPT usage limit reached."
+msgstr "ChatGPT 사용량 한도에 도달했습니다."
+
+msgid "Check which models your plan can use."
+msgstr "현재 요금제로 사용할 수 있는 모델을 확인하세요."
+
+msgid "Connect ChatGPT before sending."
+msgstr "전송하려면 ChatGPT에 연결하세요."
+
+msgid "Excel conversion with ChatGPT"
+msgstr "ChatGPT로 엑셀 변환"
+
+msgid "The Excel conversion is saved in the review inbox. Select the rows to apply there."
+msgstr "엑셀 변환 결과를 검토함에 저장했습니다. 검토함에서 반영할 행을 선택하세요."
+
+msgid "The response could not be verified against the selected data. Review the scope and try again."
+msgstr "응답을 선택한 자료와 대조할 수 없습니다. 전송 범위를 확인하고 다시 시도하세요."
+
+msgid "Could not save the review draft. Check the workspace and try again."
+msgstr "검토 초안을 저장하지 못했습니다. 학과 파일 상태를 확인한 뒤 다시 시도하세요."
+
+msgid "Draft constraints from a memo"
+msgstr "요청 메모를 조건으로 만들기"
+
+msgid "Explain this placement"
+msgstr "이 수업의 충돌 원인 설명"
+
+msgid "Suggest placement alternatives"
+msgstr "다른 시간·강의실 추천"
+
+msgid "Draft a notice"
+msgstr "시간표 안내문 작성"
+
+msgid "Draft a handover memo"
+msgstr "인수인계 메모 작성"
+
+msgid "Select a source for this task."
+msgstr "이 작업에 사용할 원본을 선택하세요."
+
+msgid "Add a memo or select a source with data to preview."
+msgstr "메모를 입력하거나 미리 볼 데이터가 있는 원본을 선택하세요."
+
+msgid "The workspace or reference changed. Return to the source and open the task again."
+msgstr "학과 파일이나 시간표가 변경되었습니다. 원래 화면으로 돌아가 작업을 다시 열어 주세요."
+
+msgid "The semester changed. Return to the source screen and select data for the new semester."
+msgstr "학기가 바뀌었습니다. 원본 화면으로 돌아가 새 학기의 자료를 선택하세요."
+
+msgid "Open a correction draft before requesting a change to a final semester."
+msgstr "확정된 학기의 변경을 요청하려면 먼저 수정용 초안을 여세요."
+
+msgid "Confirm the final version to enable sending."
+msgstr "전송하려면 사용할 확정본을 확인하세요."
+
+msgid "Row {0}"
+msgstr "{0}행"
+
+msgid "Could not save or copy the result. Choose a new file name or check the workspace."
+msgstr "결과를 저장하거나 복사하지 못했습니다. 다른 파일 이름을 지정하거나 저장 위치를 확인하세요."
+
+msgid "Draft text copied."
+msgstr "초안 내용을 복사했습니다."
+
+msgid "Draft text saved."
+msgstr "초안을 파일로 저장했습니다."
+
+msgid "This change conflicts with the current timetable or its constraints."
+msgstr "이 변경은 현재 시간표 또는 편성 조건과 충돌합니다."
+
+msgid "Reference revision {0}"
+msgstr "작성 기준 버전 {0}"
+
+msgid "Final version {0}"
+msgstr "확정본 v{0}"
+
+msgid "Locally checked alternatives {0}"
+msgstr "이 PC에서 검증한 대안 {0}개"
+
+msgid "Source rows selected {0}"
+msgstr "참고할 시간표 항목 {0}건"
+
+msgid "Local timetable checks"
+msgstr "시간표 자체 점검 결과"
+
+msgid "Candidate {0}"
+msgstr "후보 {0}"
+
+msgid "Instructor alias sent"
+msgstr "전송할 교원 가명"
+
+msgid "Memo sent"
+msgstr "전송할 메모"
+
+msgid "Class days"
+msgstr "수업 요일"
+
+msgid "Class periods"
+msgstr "수업 교시"
+
+msgid "Current placement sent"
+msgstr "전송할 현재 배정"
+
+msgid "Additional request sent"
+msgstr "전송할 추가 요청"
+
+msgid "Fields sent"
+msgstr "전송할 항목"
+
+msgid "No placement alternative passed the local checks in this search."
+msgstr "조건을 모두 만족하는 다른 시간·강의실을 찾지 못했습니다."
+
+msgid "Include selected constraints ({0})"
+msgstr "선택한 조건 포함({0}개)"
+
+msgid "AI assistant"
+msgstr "AI 도우미"
+
+msgid "Could not load or update AI history in this workspace."
+msgstr "이 학과 파일의 AI 기록을 불러오거나 저장하지 못했습니다."
+
+msgid "{n} selected item"
+msgid_plural "{n} selected items"
+msgstr[0] "{n}개 선택"
+
+msgid "Shorten the request before previewing it."
+msgstr "요청을 짧게 줄인 뒤 미리 보세요."
+
+msgid "Recent results"
+msgstr "최근 결과"
+
+msgid "Open result"
+msgstr "결과 열기"
+
+msgid "Saved for review"
+msgstr "검토함에 저장됨"
+
+msgid "Review draft {0}"
+msgstr "검토 초안 {0}번"
+
+msgid "{0} · Source rows {1}"
+msgstr "{0} · 참고 항목 {1}건"
+
+msgid "AI history"
+msgstr "AI 기록"
+
+msgid "Review the data to send. ChatGPT uses it to prepare a draft for your review."
+msgstr "ChatGPT에 보낼 내용을 확인하세요. 이 내용을 바탕으로 검토용 초안을 작성합니다."
+
+msgid "Selected source"
+msgstr "선택한 원본"
+
+msgid "Instructor request memo"
+msgstr "교원 요청 메모"
+
+msgid "Remove any personal details from the memo before sharing it. The selected instructor uses an alias."
+msgstr "공유하기 전에 메모에서 개인정보를 제거하세요. 대상 교원은 가명으로 표시됩니다."
+
+msgid "This placement is locked. Its position is kept."
+msgstr "잠긴 수업은 현재 시간과 강의실이 그대로 유지됩니다."
+
+msgid "Use this final version"
+msgstr "이 확정본 사용"
+
+msgid "The draft is saved in the review inbox. Check the suggestions before applying them."
+msgstr "검토함에 초안을 저장했습니다. 제안을 확인한 뒤 반영하세요."
+
+msgid "Source rows in the selected final version"
+msgstr "참고한 시간표 항목"
+
+msgid "Copy text"
+msgstr "내용 복사"
+
+msgid "Save text"
+msgstr "파일로 저장"
+
+msgid "Merged ranges · {0}"
+msgstr "병합 범위 · {0}"
+
+msgid "This file type is unsupported."
+msgstr "지원하지 않는 파일 형식입니다."
+
+msgid "Could not read the attachment."
+msgstr "첨부 파일을 읽을 수 없습니다."
+
+msgid "Attachments can total up to 10 MB."
+msgstr "첨부 파일은 총 10MB까지 추가할 수 있습니다."
+
+msgid "Shorten the message and send it again."
+msgstr "메시지를 줄인 뒤 다시 보내세요."
+
+msgid "Keep AI history in this workspace"
+msgstr "이 학과 파일에 AI 기록 보관"
+
+msgid "Keeps up to 12 exchanges and results. Turn off to clear this workspace’s AI history. Review drafts and backups are kept."
+msgstr "최근 대화와 작업 결과를 최대 12건까지 보관합니다. 끄면 이 학과 파일의 AI 기록이 지워집니다. 검토함 항목과 백업은 유지됩니다."
+
+msgid "You"
+msgstr "나"
+
+msgid "Refresh models"
+msgstr "모델 새로고침"
+
+msgid "Prompt templates"
+msgstr "자주 쓰는 요청"
+
+msgid "What are you working on?"
+msgstr "어떤 작업을 도와드릴까요?"
+
+msgid "Choose a prompt to get started."
+msgstr "아래에서 원하는 작업을 고르거나 직접 입력해 보세요."
+
+msgid "Explain the selected meeting’s timetable conflicts and their causes."
+msgstr "선택한 수업의 시간표 충돌과 그 원인을 설명해 주세요."
+
+msgid "Suggest alternative times and rooms for the selected meeting."
+msgstr "선택한 수업에 배정할 수 있는 다른 시간과 강의실을 제안해 주세요."
+
+msgid "Draft a short announcement based on the finalized timetable."
+msgstr "확정된 시간표를 바탕으로 짧은 안내문 초안을 작성해 주세요."
+
+msgid "Draft a handover memo from the finalized timetable."
+msgstr "확정된 시간표를 바탕으로 인수인계 메모 초안을 작성해 주세요."
+
+msgid "Convert the workbook’s course and room information into an Auler import draft."
+msgstr "엑셀 파일의 교과목과 강의실 정보를 Auler 가져오기 초안으로 변환해 주세요."
+
+msgid "Turn the scheduling requests in my notes into draft constraints."
+msgstr "메모에 적힌 시간표 요청을 조건 초안으로 정리해 주세요."
+
+msgid "Summarize an attachment"
+msgstr "첨부 자료 요약"
+
+msgid "Summarize the attached material and list the scheduling details I should check."
+msgstr "첨부 자료를 요약하고 시간표를 편성할 때 확인할 항목을 정리해 주세요."
+
+msgid "Connect ChatGPT in Settings to send messages."
+msgstr "메시지를 보내려면 설정에서 ChatGPT를 연결하세요."
+
+msgid "Message this workspace’s assistant…"
+msgstr "시간표·기초자료에 대해 무엇이든 물어보세요…"
+
+msgid "Attach"
+msgstr "첨부"
+
+msgid "Attach files or photos"
+msgstr "파일 또는 사진 첨부"
+
+msgid "Up to 3 attachments, 10 MB total."
+msgstr "최대 3개, 총 10MB까지 첨부할 수 있습니다."
+
+msgid "Preview task data"
+msgstr "보낼 자료 확인"
+
+msgid "Send"
+msgstr "보내기"
+
+msgid "Sends the current semester calendar, this workspace’s chat and selected attachments to ChatGPT."
+msgstr "현재 학기의 요일·교시표, 대화 내용, 선택한 첨부 파일을 ChatGPT로 보냅니다."
+
+msgid "AI conversation draft"
+msgstr "AI 대화에서 만든 초안"
+
+msgid "The AI returned an unreadable response. Send the message again."
+msgstr "AI 응답을 읽을 수 없습니다. 메시지를 다시 보내세요."
+
+msgid "The AI returned a draft that cannot be used in this semester. Edit the message and try again."
+msgstr "AI가 현재 학기에 사용할 수 없는 초안을 보냈습니다. 메시지를 고친 뒤 다시 보내세요."
+
+msgid "The semester or its data changed. Check the current workspace and send the message again."
+msgstr "학기 또는 편성 자료가 바뀌었습니다. 현재 학과 파일을 확인한 뒤 다시 보내세요."
+
+msgid "Could not save the AI draft to Review."
+msgstr "AI 초안을 검토함에 저장하지 못했습니다."
+
+msgid "Draft saved to Review"
+msgstr "검토함에 초안을 저장했습니다"
+
+msgid "Switch to this draft’s semester to open it."
+msgstr "초안을 열려면 작성한 학기로 전환하세요."
+
+msgid "ChatGPT rejected this request. Check the message, attachments, or selected model."
+msgstr "ChatGPT가 요청을 수락하지 않았습니다. 메시지, 첨부 파일, 선택한 모델을 확인하세요."
+
+msgid "ChatGPT stopped before finishing its reply. Try a shorter request."
+msgstr "ChatGPT 응답이 중간에 끝났습니다. 요청을 줄여 다시 보내세요."
+
+msgid "ChatGPT declined to answer this request."
+msgstr "ChatGPT가 이 요청에 대한 답변을 거절했습니다."
+
+msgid "ChatGPT finished without a reply. Try again."
+msgstr "ChatGPT가 답변 없이 응답을 종료했습니다. 다시 시도하세요."
+
+msgid "Instructor code"
+msgstr "교원 코드"
+
+msgid "Student group code"
+msgstr "수강 대상 코드"
+
+msgid "Equipment code"
+msgstr "장비 코드"
+
+msgid "Scheduling rule"
+msgstr "편성 규칙"
+
+msgid "Term covered by the room schedule"
+msgstr "일정 확인 대상 학기"
+
+msgid "Earlier check without a term"
+msgstr "대상 학기가 기록되지 않은 이전 확인일"
+
+msgid "{0} · Section {1}"
+msgstr "{0} {1}분반"
+
+msgid "Avoid the specified times"
+msgstr "지정한 시간 피하기"
+
+msgid "Unassigned weekly meetings"
+msgstr "미배정 수업"
+
+msgid "Out of {0} weekly meetings"
+msgstr "전체 주간 수업 {0}회 중"
+
+msgid "Unassigned meetings: {0}"
+msgstr "미배정 수업 {0}회"
+
+msgid "Include selected meeting · {0}"
+msgstr "선택 수업 포함 · {0}"
+
+msgid "Shares this course, section, weekly meeting, time and room."
+msgstr "과목과 분반, 수업 회차, 시간과 강의실을 함께 보냅니다."
+
+msgid "Use general chat"
+msgstr "일반 대화로 전환"
+
+msgid "Review the task data before sending it to ChatGPT."
+msgstr "'보낼 자료 확인'에서 전송할 항목을 먼저 확인한 뒤 보냅니다."
+
+msgid "Includes the selected course, section, weekly meeting, time and room along with the calendar, chat and attachments."
+msgstr "선택 수업의 과목·분반·회차·시간·강의실을 학기 교시표, 대화와 첨부 자료에 포함합니다."
+
+msgid "Instructor codes"
+msgstr "교원 코드"
+
+msgid "Equipment and quantity"
+msgstr "장비 코드와 수량"
+
+msgid "Meeting {0} · {1} (blank uses section default)"
+msgstr "{0}회차 · {1} (비우면 분반 기본값)"
+
+msgid "Meeting {0} · {1}"
+msgstr "{0}회차 · {1}"
+
+msgid "Weekly meeting requirements"
+msgstr "회차별 수업 요건"
+
+msgid "Weekly meeting number"
+msgstr "주간 수업 회차"
+
+msgid "None specified"
+msgstr "없음"
+
+msgid "Selected task"
+msgstr "선택한 작업"
+
+
+msgid "Department / office"
+msgstr "소속(부서)"
+
+msgid "Period entries"
+msgstr "교시"
+
+msgid "By period"
+msgstr "교시 기준"
+
+msgid "Summary view"
+msgstr "요약 보기"

@@ -64,8 +64,8 @@ impl Kind {
                 "equipment_needs",
             ],
             Self::Course => &["course_code", "course"],
-            Self::Instructor => &["code", "name", "department"],
-            Self::Group => &["code", "name", "year", "track"],
+            Self::Instructor => &["instructor_code", "name", "department"],
+            Self::Group => &["group_code", "name", "year", "track"],
             Self::Room => &[
                 "building",
                 "room_number",
@@ -78,7 +78,7 @@ impl Kind {
                 "source",
                 "room_equipment",
             ],
-            Self::Equipment => &["code", "name", "equipment_scope"],
+            Self::Equipment => &["equipment_code", "name", "equipment_scope"],
             Self::Period | Self::Break => &["label", "start", "end"],
         }
     }
@@ -181,6 +181,15 @@ pub(super) fn readable_fields(data: &TermData, item: &Item, korean: bool) -> Vec
     result
 }
 
+fn format_override(values: impl Iterator<Item = String>) -> String {
+    let text = values.collect::<Vec<_>>().join("; ");
+    if text.is_empty() {
+        "[]".to_owned()
+    } else {
+        text
+    }
+}
+
 fn item(key: RecordRef, title: String, fields: Vec<String>) -> Item {
     Item {
         key: Key::Record(key),
@@ -229,7 +238,7 @@ pub(super) fn items(
                     .map(u8::to_string)
                     .collect::<Vec<_>>()
                     .join("+");
-                let fields = vec![
+                let mut fields = vec![
                     course.code.to_string(),
                     section.code.to_string(),
                     people
@@ -269,12 +278,44 @@ pub(super) fn items(
                         .collect::<Vec<_>>()
                         .join("; "),
                 ];
+                for meeting in section.meetings() {
+                    let row = section
+                        .part_requirements
+                        .iter()
+                        .find(|row| row.part == meeting.part + 1);
+                    let people = row
+                        .and_then(|r| r.instructors.as_deref())
+                        .map(|ids| {
+                            format_override(
+                                ids.iter()
+                                    .filter_map(|id| data.instructor(*id))
+                                    .map(|p| list_code(p.code.as_str())),
+                            )
+                        })
+                        .unwrap_or_default();
+                    let room = row
+                        .and_then(|r| r.room_kind)
+                        .map(|k| local_enum(template::ROOM_KINDS, room_code(k), korean))
+                        .unwrap_or("");
+                    let gear = row
+                        .and_then(|r| r.equipment.as_deref())
+                        .map(|items| {
+                            format_override(items.iter().filter_map(|need| {
+                                data.equipment_kind(need.equipment).map(|item| {
+                                    format!("{} {}", list_code(item.code.as_str()), need.quantity)
+                                })
+                            }))
+                        })
+                        .unwrap_or_default();
+                    fields.extend([people, room.to_owned(), gear]);
+                }
                 let cells = vec![
                     course.code.to_string(),
                     section.code.to_string(),
                     course.name.clone(),
-                    people
-                        .iter()
+                    section
+                        .teaching_instructors()
+                        .filter_map(|id| data.instructor(*id))
                         .map(|person| person.name.as_str())
                         .collect::<Vec<_>>()
                         .join(", "),
@@ -365,7 +406,7 @@ pub(super) fn items(
                     record.available_seats.to_string(),
                     boolean(record.shared, korean).into(),
                     record
-                        .schedule_checked
+                        .checked_on(data.setup.key)
                         .map(|date| date.to_string())
                         .unwrap_or_default(),
                     record.info_source.clone().unwrap_or_default(),
@@ -573,7 +614,16 @@ pub(super) fn edit(
                 available_seats,
                 equipment,
                 shared: yes(6)?,
-                schedule_checked: date(7)?,
+                schedule_checked: existing
+                    .and_then(|id| data.room(RoomId(id)))
+                    .and_then(|room| room.schedule_checked),
+                schedule_checks: date(7)?
+                    .map(|date| RoomScheduleCheck {
+                        term: data.setup.key,
+                        date,
+                    })
+                    .into_iter()
+                    .collect(),
                 info_source: optional(8),
             })
         }
@@ -584,15 +634,18 @@ pub(super) fn edit(
                 .iter()
                 .find(|item| item.code.as_str() == course_code)
                 .ok_or(Problem::Reference(0))?;
-            let instructors = each(field(2))
-                .map(|entry| {
-                    data.instructors
-                        .iter()
-                        .find(|item| item.code.as_str() == entry)
-                        .map(|item| item.id)
-                        .ok_or(Problem::Reference(2))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let parse_people = |index| {
+                each(field(index))
+                    .map(|entry| {
+                        data.instructors
+                            .iter()
+                            .find(|item| item.code.as_str() == entry)
+                            .map(|item| item.id)
+                            .ok_or(Problem::Reference(index))
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            };
+            let instructors = parse_people(2)?;
             let groups = each(field(3))
                 .map(|entry| {
                     let mut fields = entry.split_whitespace();
@@ -633,25 +686,57 @@ pub(super) fn edit(
                 Some("mixed") => ClassKind::Mixed,
                 _ => return Err(Problem::Field(7)),
             };
-            let equipment = each(field(9))
-                .map(|entry| {
-                    let mut fields = entry.split_whitespace();
-                    let equipment = find_equipment(data, fields.next().ok_or(Problem::Field(9))?)
-                        .ok_or(Problem::Reference(9))?;
-                    let quantity = fields
-                        .next()
-                        .and_then(|value| value.parse::<u32>().ok())
-                        .filter(|value| *value > 0)
-                        .ok_or(Problem::Field(9))?;
-                    if fields.next().is_some() {
-                        return Err(Problem::Field(9));
-                    }
-                    Ok(EquipmentNeed {
-                        equipment,
-                        quantity,
+            let parse_equipment = |index| {
+                each(field(index))
+                    .map(|entry| {
+                        let mut fields = entry.split_whitespace();
+                        let equipment =
+                            find_equipment(data, fields.next().ok_or(Problem::Field(index))?)
+                                .ok_or(Problem::Reference(index))?;
+                        let quantity = fields
+                            .next()
+                            .and_then(|value| value.parse::<u32>().ok())
+                            .filter(|value| *value > 0)
+                            .ok_or(Problem::Field(index))?;
+                        if fields.next().is_some() {
+                            return Err(Problem::Field(index));
+                        }
+                        Ok(EquipmentNeed {
+                            equipment,
+                            quantity,
+                        })
                     })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+                    .collect::<Result<Vec<_>, _>>()
+            };
+            let equipment = parse_equipment(9)?;
+            let mut part_requirements = Vec::new();
+            if split.len() > usize::from(u8::MAX)
+                || split.iter().map(|n| u32::from(*n)).sum::<u32>() > u32::from(u8::MAX)
+            {
+                return Err(Problem::Field(6));
+            }
+            for i in 0..split.len() {
+                let at = Kind::Section.field_keys().len() + 3 * i;
+                if (at..at + 3).all(|idx| field(idx).is_empty()) {
+                    continue;
+                }
+                part_requirements.push(PartRequirements {
+                    part: (i + 1) as u8,
+                    instructors: match field(at) {
+                        "" => None,
+                        "[]" => Some(vec![]),
+                        _ => Some(parse_people(at)?),
+                    },
+                    room_kind: optional(at + 1)
+                        .map(|_| parse_room_kind(field(at + 1)).ok_or(Problem::Field(at + 1)))
+                        .transpose()?,
+                    equipment: match field(at + 2) {
+                        "" => None,
+                        "[]" => Some(vec![]),
+                        _ => Some(parse_equipment(at + 2)?),
+                    },
+                });
+            }
             Record::Section(Section {
                 id: existing
                     .map(SectionId)
@@ -667,6 +752,7 @@ pub(super) fn edit(
                 },
                 kind,
                 split,
+                part_requirements,
                 room_kind: optional(8)
                     .map(|_| parse_room_kind(field(8)).ok_or(Problem::Field(8)))
                     .transpose()?,

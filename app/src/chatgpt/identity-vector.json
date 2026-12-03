@@ -1,0 +1,14 @@
+{
+  "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImF1bGVyLXN5bnRoZXRpYyJ9.eyJpc3MiOiJodHRwczovL2F1dGgub3BlbmFpLmNvbSIsImF1ZCI6Im9haWFwcF9maWN0aW9uYWwiLCJub25jZSI6InN5bnRoZXRpYy1ub25jZSIsInN1YiI6InN5bnRoZXRpYy11c2VyIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAxODAsIm5hbWUiOiJGaWN0aW9uYWwgc2lnbi1pbiJ9.Nl9gyQyMiTWBgntIMlcYPFagUGz-jPLQ7-7MVVodheABfnFLGno9TI6d0_mLnDvmdycFTgNQVXPnc1yf-HBfQ03L3iUW05WWevyP3LemK_O9BZWrvcyCtVN0CkHycfwHmdz0CWsousbCPElIaRVg-Il9syrYSEwfLRPNzvryjzkTYgYNje0vnaNygsACXDNl_u-TFnBHO_XU3ORVZr6S_mkEH2ttXnrrqC7SA9w4_EKKcMjyHF_Jl076_pwa5dLH41UlvYDiT0zJt17kyr232r2h1vY7BRDzd8b0Pybjx_1unf2iJsEqBnyxcKgDa4gkONvthZQAiLZBgTfJHI8XZA",
+  "jwks": {
+    "keys": [
+      {
+        "kty": "RSA",
+        "kid": "auler-synthetic",
+        "alg": "RS256",
+        "n": "10C_KpBFN_sqd4noxfVQFKqDkgxdod5mFx0w_aqASmXyJuCuFS90XzaThg96Qh_k7OI1-qo1KJ9ttLiZwRTmv12UED0k1p8B5wRPXz7sPHSZIxL69qc786ED3JLCFhraiQGl8aUVXq82457RcOeZBjN7ArGvdJJaxWUZ4zHwUkbSHmRz45QjvBiDkw7tsT1p3S-ETOEZM1VUUKF8f8n7fa_QvmXhMLnOw-obMa4mgN7vI5fRx99I6cheuNcsEKz3GQU2FbK-I9-KW8N1JO0gJaimJV3O4EskAJk3fiDDNHkf9TC-f5MsYMoVhcvM0La5rXSN0zvMtqgi2kSSaYRdPQ",
+        "e": "AQAB"
+      }
+    ]
+  }
+}

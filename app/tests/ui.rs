@@ -103,10 +103,10 @@ fn starts_without_login_and_validates_the_new_workspace_form() {
     assert!(ui.get_workspace_start());
     snapshot(&ui, "ko-1366x768-start");
     for label in [
-        "새 작업공간",
-        "기존 작업공간 열기",
-        "예제 학과 열기",
-        "백업 복원",
+        "새 학과 파일",
+        "저장된 학과 파일 열기",
+        "예제 학과로 체험하기",
+        "백업 파일 복원",
     ] {
         by_role_and_label(&ui, AccessibleRole::Button, label);
     }
@@ -120,9 +120,19 @@ fn starts_without_login_and_validates_the_new_workspace_form() {
         .invoke_accessible_default_action();
     assert!(ui.get_workspace_start());
     assert!(!has_text(&ui, "AI 연결 (선택)"));
-    by_role_and_label(&ui, AccessibleRole::Button, "새 작업공간")
+    by_role_and_label(&ui, AccessibleRole::Button, "새 학과 파일")
         .invoke_accessible_default_action();
     assert_eq!(ui.get_setup_mode(), 0);
+    by_role_and_label(&ui, AccessibleRole::Button, "저장 위치 선택 후 만들기…");
+    assert!(has_text(
+        &ui,
+        "새 학과 파일(.auler)을 저장할 폴더와 파일 이름을 정합니다."
+    ));
+    snapshot(&ui, "ko-1024x640-workspace-file");
+    ui.invoke_language_selected(1);
+    by_role_and_label(&ui, AccessibleRole::Button, "Create workspace file…");
+    snapshot(&ui, "en-1024x640-workspace-file");
+    ui.invoke_language_selected(0);
     ui.invoke_submit_setup(auler::SetupFields {
         year: 2027,
         season: 0,
@@ -144,6 +154,8 @@ fn opens_live_workspace_home_and_preserves_term_on_language_change() {
     assert!(!ui.get_workspace_start());
     assert_eq!(ui.get_page(), 0);
     assert_eq!(ui.get_home_stats().sections, 42);
+    assert_eq!(ui.get_home_stats().meetings, 68);
+    assert_eq!(ui.get_home_stats().unassigned, 66);
     assert_eq!(ui.get_home_stats().rooms, 12);
     assert_eq!(ui.get_home_stats().instructors, 28);
     assert_eq!(ui.get_rows().row_count(), 42);
@@ -157,6 +169,13 @@ fn opens_live_workspace_home_and_preserves_term_on_language_change() {
     slint::platform::update_timers_and_animations();
     assert!(ui.get_layout_min_width() <= 1024.0 && ui.get_layout_min_height() <= 640.0);
     snapshot(&ui, "en-1024x640-home");
+    by_role_and_label(&ui, AccessibleRole::Button, "Change workspace");
+    by_role_and_label(&ui, AccessibleRole::Button, "New workspace")
+        .invoke_accessible_default_action();
+    assert_eq!(ui.get_setup_mode(), 0);
+    by_role_and_label(&ui, AccessibleRole::Button, "Cancel").invoke_accessible_default_action();
+    assert_eq!(ui.get_setup_mode(), -1);
+    assert_eq!(ui.get_department(), "가상 학과");
     by_role_and_label(&ui, AccessibleRole::Button, "Finalize and export")
         .invoke_accessible_default_action();
     assert_eq!(ui.get_page(), 3);
@@ -403,7 +422,8 @@ fn workbench_previews_manual_and_solver_changes_before_storing_them() {
     let before_solve = ui.get_draft_version();
     ui.invoke_work_action(10, 0);
     assert_eq!(ui.get_workbench_view().solver_stage, 1);
-    ui.invoke_work_action(12, 0);
+    press_key(&ui, Key::Tab);
+    press_key(&ui, Key::Return);
     assert_eq!(ui.get_workbench_view().solver_stage, 2);
     by_role_and_label(&ui, AccessibleRole::Form, "Auto schedule");
     ui.window().dispatch_event(WindowEvent::KeyPressed {
@@ -413,6 +433,8 @@ fn workbench_previews_manual_and_solver_changes_before_storing_them() {
         text: Key::Escape.into(),
     });
     assert!(ui.get_workbench_view().solver_cancelling);
+    let cancel = by_role_and_label(&ui, AccessibleRole::Button, "Cancel");
+    assert!(cancel.absolute_position().x > 700.0);
     snapshot(&ui, "en-1024x640-workbench-cancelling");
     wait_for_solver(&ui);
     assert!(ui.get_workbench_view().solver_message.contains("cancelled"));
@@ -560,7 +582,8 @@ fn review_and_finalize_recheck_the_current_version_and_keep_an_immutable_snapsho
     assert!(!ui.get_import_view().rejecting);
     ui.invoke_import_command(11);
     let before_reject = ui.get_draft_version();
-    ui.invoke_import_command(13);
+    press_key(&ui, Key::Tab);
+    press_key(&ui, Key::Return);
     assert!(
         ui.get_import_view()
             .rows
@@ -609,7 +632,8 @@ fn review_and_finalize_recheck_the_current_version_and_keep_an_immutable_snapsho
     assert_eq!(ui.get_draft_version(), checked);
     assert!(!ui.get_final_view().error.is_empty());
     ui.invoke_finalize_action(5, 1);
-    ui.invoke_finalize_action(3, 0);
+    press_key(&ui, Key::Tab);
+    press_key(&ui, Key::Return);
     assert!(ui.get_final_view().snapshot);
     assert!(ui.get_final_view().can_correct);
     assert_eq!(ui.get_final_view().snapshot_rows.row_count(), 68);
@@ -617,7 +641,7 @@ fn review_and_finalize_recheck_the_current_version_and_keep_an_immutable_snapsho
         ui.get_final_view()
             .snapshot_rows
             .iter()
-            .any(|row| row.name.contains("Part 2") && row.time.contains("Period"))
+            .any(|row| row.name.contains("Meeting 2") && row.time.contains("Period"))
     );
     assert_eq!(ui.get_finalized_version(), 1);
     assert!(!ui.get_home_stats().editing);
@@ -666,6 +690,17 @@ fn verify_export_ui(ui: &AppWindow) {
     ui.invoke_export_command(ExportCommand::Language, 0);
     ui.invoke_export_command(ExportCommand::Grouping, 1);
     assert!(ui.get_export_view().targets.row_count() > 0);
+    ui.invoke_export_command(ExportCommand::Preview, 0);
+    assert!(ui.get_export_view().busy && ui.get_export_view().can_cancel);
+    assert!(has_text(ui, "출력 준비 중…"));
+    snapshot(ui, "ko-1024x640-output-preparing");
+    by_role_and_label(ui, AccessibleRole::Button, "취소").invoke_accessible_default_action();
+    assert!(ui.get_export_view().cancelling);
+    wait_for_export(ui);
+    assert!(ui.get_export_view().cancelled);
+    assert_eq!(ui.get_export_view().pages, 0);
+    assert!(has_text(ui, "출력을 취소했습니다."));
+    snapshot(ui, "ko-1024x640-output-cancelled");
     ui.invoke_export_command(ExportCommand::Preview, 0);
     wait_for_export(ui);
     let exported = ui.get_export_view();
@@ -726,7 +761,7 @@ fn verify_export_ui(ui: &AppWindow) {
     );
     assert_eq!(submission.profile_encoding, "CP949");
     assert_eq!(submission.rows.row_count(), 68);
-    by_role_and_label(ui, AccessibleRole::Button, "예시 JSON 저장");
+    by_role_and_label(ui, AccessibleRole::Button, "양식 예시 저장 (.json)");
     assert!(
         submission
             .rows
@@ -747,7 +782,11 @@ fn verify_export_ui(ui: &AppWindow) {
     assert!(view.columns.iter().any(|column| column.title == "강의실"));
     view.overwrite = "C:/Reports/Timetable.xlsx".into();
     ui.set_export_view(view);
-    assert!(ui.get_layout_min_width() <= 1024.0 && ui.get_layout_min_height() <= 640.0);
+    let (width, height) = (ui.get_layout_min_width(), ui.get_layout_min_height());
+    assert!(
+        width <= 1024.0 && height <= 640.0,
+        "Output confirmation needs {width} × {height}"
+    );
     by_role_and_label(ui, AccessibleRole::Button, "Cancel");
     assert!(has_text(ui, "Replace existing file?"));
     snapshot(ui, "en-1024x640-output-replace");
@@ -766,12 +805,15 @@ fn wait_for_export(ui: &AppWindow) {
 }
 
 fn press_escape(ui: &AppWindow) {
-    ui.window().dispatch_event(WindowEvent::KeyPressed {
-        text: Key::Escape.into(),
-    });
-    ui.window().dispatch_event(WindowEvent::KeyReleased {
-        text: Key::Escape.into(),
-    });
+    press_key(ui, Key::Escape);
+}
+
+fn press_key(ui: &AppWindow, key: Key) {
+    let text: slint::SharedString = key.into();
+    ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text });
 }
 
 #[test]
@@ -790,7 +832,7 @@ fn catalog_edits_persist_and_bulk_changes_require_a_preview() {
             .unwrap(),
         "01"
     );
-    for label in ["과목·분반", "교원", "수강 집단", "강의실·장비", "교시표"] {
+    for label in ["과목·분반", "교원", "수강 대상", "강의실·장비", "교시표"] {
         by_role_and_label(&ui, AccessibleRole::Tab, label);
     }
     ui.invoke_catalog_select(0);
@@ -799,6 +841,21 @@ fn catalog_edits_persist_and_bulk_changes_require_a_preview() {
     slint::platform::update_timers_and_animations();
     assert!(ui.get_layout_min_width() <= 1024.0 && ui.get_layout_min_height() <= 640.0);
     snapshot(&ui, "ko-1024x640-catalog-detail");
+    ui.invoke_catalog_begin(2);
+    ui.invoke_catalog_edit_field(6, "2+1".into());
+    assert_eq!(ui.get_catalog_fields().row_count(), 16);
+    assert!(
+        ui.get_catalog_fields()
+            .row_data(14)
+            .unwrap()
+            .label
+            .contains("2회차")
+    );
+    ui.invoke_catalog_edit_field(13, "P28".into());
+    ui.invoke_catalog_edit_field(14, "실습실".into());
+    ui.invoke_catalog_edit_field(15, "PC 1".into());
+    ui.invoke_catalog_apply();
+    assert_eq!(ui.get_catalog_editor(), 0);
     ui.invoke_catalog_close();
 
     ui.invoke_language_selected(1);
@@ -895,6 +952,35 @@ fn catalog_edits_persist_and_bulk_changes_require_a_preview() {
         2
     );
     assert_eq!(term.instructors.len(), 28);
+    let edited = term
+        .sections
+        .iter()
+        .find(|section| {
+            section.code.as_str() == "01"
+                && term.course(section.course).unwrap().code.as_str() == "CSE1001"
+        })
+        .unwrap();
+    let lecture = edited.requirements(0);
+    let lab = edited.requirements(1);
+    assert_eq!(
+        term.instructor(lecture.instructors[0])
+            .unwrap()
+            .code
+            .as_str(),
+        "P01"
+    );
+    assert_eq!(
+        term.instructor(lab.instructors[0]).unwrap().code.as_str(),
+        "P28"
+    );
+    assert_eq!(lab.room_kind, Some(auler_domain::model::RoomKind::Lab));
+    assert_eq!(
+        term.equipment_kind(lab.equipment[0].equipment)
+            .unwrap()
+            .code
+            .as_str(),
+        "PC"
+    );
     drop(workspace);
     std::fs::remove_file(path).unwrap();
 }
@@ -1146,7 +1232,7 @@ fn english_mode_translates_generated_text_only() {
 #[test]
 fn inputs_have_labels_and_no_decorative_glyphs() {
     let ui = setup(KO, wide());
-    for label in ["검색", "강좌 검색", "분반 검색"] {
+    for label in ["검색", "과목·교원 검색", "미배정 수업 검색"] {
         by_role_and_label(&ui, AccessibleRole::TextInput, label);
     }
     for label in ["언어", "보기", "학년"] {

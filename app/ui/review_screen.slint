@@ -1,6 +1,6 @@
-import { CheckBox, ComboBox, ListView } from "std-widgets.slint";
+import { CheckBox, ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { CatalogTab } from "catalog.slint";
-import { ActionButton, KeyValue, PageHeader, StatusBanner } from "components.slint";
+import { ActionButton, ButtonVariant, Divider, KeyValue, PageHeader, SectionHeader, StatusBanner } from "components.slint";
 import { Badge, FocusRing, Icons, Panel, Theme, Tone } from "theme.slint";
 
 export struct ReviewQueueRow {
@@ -23,6 +23,7 @@ export struct ReviewQueueView {
     selected: bool,
     detail: ReviewQueueRow,
     request: string,
+    session-name: string,
     unassigned: int,
     conflicts: int,
 }
@@ -89,13 +90,26 @@ component ReviewListRow inherits FocusScope {
     focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
     focus-lost(reason) => { root.keyboard-focus = false; }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if event.text == Key.Return || event.text == Key.Space { root.selected(); return accept; }
         return reject;
     }
     Rectangle {
-        background: root.record.selected ? Theme.action-soft : mouse.has-hover ? Theme.bg : Theme.surface;
+        background: root.record.selected ? Theme.action-soft : mouse.has-hover ? Theme.surface-hover : Theme.surface;
+        border-width: Theme.high-contrast && root.record.selected ? 2px : 0px;
+        border-color: Theme.focus;
+        if root.record.selected && !Theme.high-contrast: Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 3px;
+            height: parent.height;
+            background: Theme.action;
+        }
         HorizontalLayout {
-            padding: Theme.space-medium;
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
+            padding-top: Theme.space-medium;
+            padding-bottom: Theme.space-medium;
             spacing: Theme.space-medium;
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -109,7 +123,7 @@ component ReviewListRow inherits FocusScope {
                 ReviewStatusBadge { record: root.record; accessible-role: none; }
             }
         }
-        Rectangle { height: 1px; y: parent.height - self.height; background: Theme.border; }
+        Rectangle { height: 1px; y: parent.height - self.height; background: Theme.border-subtle; }
     }
     mouse := TouchArea { mouse-cursor: pointer; clicked => { root.focus(); root.selected(); } }
     if root.keyboard-focus: FocusRing {}
@@ -128,7 +142,7 @@ export component ReviewQueuePage inherits VerticalLayout {
     PageHeader {
         title: @tr("Review");
         subtitle: @tr("Review proposed data, conditions and timetable changes");
-        ActionButton { text: @tr("Validate timetable"); primary: true; clicked => { root.navigate(7); } }
+        ActionButton { text: @tr("Validate timetable"); variant: ButtonVariant.secondary; clicked => { root.navigate(7); } }
     }
     HorizontalLayout {
         accessible-role: tab-list;
@@ -138,27 +152,35 @@ export component ReviewQueuePage inherits VerticalLayout {
             activated => { root.filter(index); }
         }
     }
-    if root.view.unassigned > 0 || root.view.conflicts > 0: HorizontalLayout {
-        spacing: Theme.space-medium;
-        alignment: start;
-        if root.view.unassigned > 0: ActionButton { text: @tr("Unassigned {0}", root.view.unassigned); clicked => { root.navigate(3); } }
-        if root.view.conflicts > 0: ActionButton { text: @tr("Hard conflicts {0}", root.view.conflicts); clicked => { root.navigate(4); } }
+    if root.view.unassigned > 0 || root.view.conflicts > 0: StatusBanner {
+        message: @tr("Review the outstanding timetable checks.");
+        tone: root.view.conflicts > 0 ? Tone.danger : Tone.warning;
+        if root.view.unassigned > 0: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            ActionButton { text: @tr("Unassigned {0}", root.view.unassigned); clicked => { root.navigate(3); } }
+        }
+        if root.view.conflicts > 0: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            ActionButton { text: @tr("Hard conflicts {0}", root.view.conflicts); variant: ButtonVariant.danger; clicked => { root.navigate(4); } }
+        }
     }
     HorizontalLayout {
         vertical-stretch: 1;
-        spacing: Theme.space-medium;
+        spacing: Theme.space-md;
         Panel {
             horizontal-stretch: 1;
             VerticalLayout {
-                padding: Theme.space-medium;
-                spacing: Theme.space-small;
-                Text { text: @tr("Review tasks"); color: Theme.text; font-weight: 700; }
+                padding: Theme.panel-padding-compact;
+                spacing: Theme.space-medium;
+                SectionHeader { title: @tr("Review tasks"); show-divider: true; }
                 if root.view.rows.length == 0: StatusBanner { message: @tr("No review drafts match this filter."); }
                 tasks := ListView {
                     accessible-label: @tr("Review tasks");
                     accessible-item-count: root.view.rows.length;
                     for item[index] in root.view.rows: ReviewListRow {
-                        width: tasks.visible-width - 10px;
+                        width: tasks.visible-width - Theme.scrollbar-gutter;
                         record: item;
                         index: index;
                         selected => { root.select(item.index); }
@@ -174,53 +196,104 @@ export component ReviewQueuePage inherits VerticalLayout {
             accessible-role: complementary;
             accessible-label: @tr("Review draft details");
             VerticalLayout {
-                padding: Theme.space-medium;
+                padding: Theme.panel-padding-compact;
                 spacing: Theme.space-medium;
-                Text { text: root.view.detail.title; color: Theme.text; font-weight: 700; wrap: word-wrap; }
-                HorizontalLayout {
-                    spacing: Theme.space-small;
-                    alignment: start;
-                    Badge { text: root.view.detail.origin; tone: Tone.neutral; }
-                    ReviewStatusBadge { record: root.view.detail; }
+                detail-scroll := ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: detail-body.preferred-height;
+                    detail-body := VerticalLayout {
+                        width: detail-scroll.visible-width;
+                        height: self.preferred-height;
+                        padding-right: Theme.space-small;
+                        spacing: Theme.space-medium;
+                        VerticalLayout {
+                            spacing: Theme.space-small;
+                            Text { text: root.view.detail.title; color: Theme.text; font-size: Theme.font-section; font-weight: 700; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: Theme.space-small;
+                                alignment: start;
+                                Badge { text: root.view.detail.origin; tone: Tone.neutral; }
+                                ReviewStatusBadge { record: root.view.detail; }
+                            }
+                        }
+                        Divider {}
+                        VerticalLayout {
+                            spacing: 2px;
+                            KeyValue { key: @tr("Academic term"); value: root.view.detail.term; show-divider: true; }
+                            KeyValue { key: @tr("Reference version"); value: root.view.detail.base; show-divider: true; }
+                            KeyValue { key: @tr("Created"); value: root.view.detail.created; }
+                        }
+                        if root.view.detail.counts != "": Panel {
+                            background: Theme.surface-subtle;
+                            border-color: Theme.border-subtle;
+                            VerticalLayout {
+                                padding: Theme.panel-padding-compact;
+                                Text { text: root.view.detail.counts; color: Theme.text; font-weight: 600; wrap: word-wrap; }
+                            }
+                        }
+                        if root.view.session-name != "" || root.view.request != "": VerticalLayout {
+                            spacing: Theme.space-small;
+                            Divider {}
+                            if root.view.session-name != "": Text { text: @tr("Session name (reported): {0}", root.view.session-name); color: Theme.text-subtle; font-size: Theme.font-small; font-family: Theme.font-mono; wrap: word-wrap; }
+                            if root.view.request != "": Text { text: @tr("Request {0}", root.view.request); color: Theme.text-subtle; font-size: Theme.font-small; font-family: Theme.font-mono; wrap: word-wrap; }
+                        }
+                    }
                 }
-                KeyValue { key: @tr("Academic term"); value: root.view.detail.term; }
-                KeyValue { key: @tr("Reference version"); value: root.view.detail.base; }
-                KeyValue { key: @tr("Created"); value: root.view.detail.created; }
-                if root.view.request != "": Text { text: @tr("Request {0}", root.view.request); color: Theme.text-muted; wrap: word-wrap; }
-                Text { text: root.view.detail.counts; color: Theme.text; wrap: word-wrap; }
-                Rectangle { vertical-stretch: 1; }
                 ActionButton { text: @tr("Open review draft"); primary: true; clicked => { root.open(root.view.detail.index); } }
             }
         }
     }
 }
 
-component FinalMetric inherits VerticalLayout {
+component FinalMetric inherits Rectangle {
     in property <string> label;
     in property <string> value;
-    spacing: Theme.space-small;
+    in property <Tone> tone: Tone.neutral;
+    private property <bool> accented: root.tone != Tone.neutral;
     horizontal-stretch: 1;
-    Text { text: root.label; color: Theme.text-muted; wrap: word-wrap; }
-    Text { text: root.value; color: Theme.text; font-size: 17px; font-weight: 700; wrap: word-wrap; }
+    border-radius: Theme.radius;
+    background: Theme.surface-subtle;
+    border-width: 1px;
+    border-color: (root.tone == Tone.danger || root.tone == Tone.warning) ? Theme.tone-border(root.tone) : Theme.border-subtle;
+    clip: true;
+
+    if root.accented && !Theme.high-contrast: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 3px;
+        height: parent.height;
+        background: Theme.tone-foreground(root.tone);
+    }
+
+    VerticalLayout {
+        padding-left: root.accented ? Theme.panel-padding-compact + 2px : Theme.panel-padding-compact;
+        padding-right: Theme.panel-padding-compact;
+        padding-top: Theme.space-medium;
+        padding-bottom: Theme.space-medium;
+        spacing: Theme.space-small;
+        Text { text: root.label; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+        Text { text: root.value; color: root.accented ? Theme.tone-foreground(root.tone) : Theme.text; font-size: Theme.font-dialog; font-weight: 700; wrap: word-wrap; }
+    }
 }
 
 component FinalCounts inherits VerticalLayout {
     in property <FinalView> view;
     callback navigate(int);
-    spacing: Theme.space-medium;
+    spacing: Theme.space-md;
     Panel {
         VerticalLayout {
-            padding: Theme.space-medium;
-            spacing: Theme.space-small;
-            Text { text: @tr("Required checks"); color: Theme.text; font-weight: 700; }
+            padding: Theme.panel-padding;
+            spacing: Theme.space-md;
+            SectionHeader { title: @tr("Required checks"); }
             HorizontalLayout {
-                spacing: Theme.space-large;
-                FinalMetric { label: @tr("Unassigned"); value: root.view.unassigned; }
-                FinalMetric { label: @tr("Hard conflicts"); value: root.view.conflicts; }
-                FinalMetric { label: @tr("External room checks"); value: root.view.external-checks; }
+                spacing: Theme.space-md;
+                FinalMetric { label: @tr("Unassigned"); value: root.view.unassigned; tone: root.view.unassigned > 0 ? Tone.danger : Tone.success; }
+                FinalMetric { label: @tr("Hard conflicts"); value: root.view.conflicts; tone: root.view.conflicts > 0 ? Tone.danger : Tone.success; }
+                FinalMetric { label: @tr("External room checks"); value: root.view.external-checks; tone: root.view.external-checks > 0 ? Tone.warning : Tone.success; }
             }
             if root.view.missing-locks > 0: KeyValue { key: @tr("Missing locked placements"); value: root.view.missing-locks; }
-            if !root.view.confirming: HorizontalLayout {
+            if !root.view.confirming && (root.view.unassigned > 0 || root.view.conflicts > 0 || root.view.external-checks > 0): HorizontalLayout {
                 alignment: start;
                 spacing: Theme.space-medium;
                 if root.view.unassigned > 0: ActionButton { text: @tr("Review unassigned"); clicked => { root.navigate(3); } }
@@ -231,16 +304,19 @@ component FinalCounts inherits VerticalLayout {
     }
     Panel {
         VerticalLayout {
-            padding: Theme.space-medium;
-            spacing: Theme.space-small;
-            Text { text: @tr("Remaining warnings"); color: Theme.text; font-weight: 700; }
+            padding: Theme.panel-padding;
+            spacing: Theme.space-md;
+            SectionHeader { title: @tr("Remaining warnings"); }
             HorizontalLayout {
-                spacing: Theme.space-large;
-                FinalMetric { label: @tr("Pending constraints"); value: root.view.pending; }
-                FinalMetric { label: @tr("Preference warnings"); value: root.view.preferences; }
-                FinalMetric { label: @tr("Provisional placements"); value: root.view.provisional; }
+                spacing: Theme.space-md;
+                FinalMetric { label: @tr("Pending constraints"); value: root.view.pending; tone: root.view.pending > 0 ? Tone.warning : Tone.neutral; }
+                FinalMetric { label: @tr("Preference warnings"); value: root.view.preferences; tone: root.view.preferences > 0 ? Tone.warning : Tone.neutral; }
+                FinalMetric { label: @tr("Provisional placements"); value: root.view.provisional; tone: root.view.provisional > 0 ? Tone.info : Tone.neutral; }
             }
-            if root.view.pending > 0 && !root.view.confirming: ActionButton { text: @tr("Review constraints"); horizontal-stretch: 0; clicked => { root.navigate(2); } }
+            if root.view.pending > 0 && !root.view.confirming: HorizontalLayout {
+                alignment: start;
+                ActionButton { text: @tr("Review constraints"); clicked => { root.navigate(2); } }
+            }
         }
     }
 }
@@ -250,6 +326,7 @@ export component FinalizationPage inherits FocusScope {
     callback action(int, int);
     callback navigate(int);
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if event.text == Key.Escape && root.view.confirming {
             root.action(2, 0);
             return accept;
@@ -259,13 +336,13 @@ export component FinalizationPage inherits FocusScope {
 
     VerticalLayout {
         padding: Theme.page-padding;
-        spacing: Theme.space-medium;
+        spacing: Theme.space-md;
         PageHeader {
             title: root.view.snapshot ? @tr("Finalized timetable") : root.view.confirming ? @tr("Confirm timetable finalization") : @tr("Validate timetable");
             subtitle: root.view.term + (root.view.snapshot ? " · " + root.view.version_title + " · " + root.view.version_date : root.view.base != "" ? " · " + root.view.base : "");
-            if root.view.snapshot && root.view.editing: ActionButton { text: @tr("Back to draft checks"); clicked => { root.action(7, 0); } }
-            if root.view.snapshot: ActionButton { text: @tr("Export & Handover"); clicked => { root.navigate(6); } }
-            if !root.view.snapshot && !root.view.confirming: ActionButton { text: @tr("Open timetable"); clicked => { root.navigate(3); } }
+            if root.view.snapshot && root.view.editing: ActionButton { text: @tr("Back to draft checks"); variant: ButtonVariant.subtle; clicked => { root.action(7, 0); } }
+            if root.view.snapshot: ActionButton { text: @tr("Export & Handover"); primary: true; clicked => { root.navigate(6); } }
+            if !root.view.snapshot && !root.view.confirming: ActionButton { text: @tr("Open timetable"); variant: ButtonVariant.subtle; clicked => { root.navigate(3); } }
         }
         if root.view.error != "": StatusBanner { message: root.view.error; tone: Tone.danger; }
         if !root.view.snapshot && !root.view.confirming: StatusBanner {
@@ -283,7 +360,7 @@ export component FinalizationPage inherits FocusScope {
             }
             VerticalLayout { alignment: center; Badge { text: @tr("Read-only"); tone: Tone.info; } }
             Rectangle { horizontal-stretch: 1; }
-            if root.view.can-correct: ActionButton { text: @tr("Create correction draft"); primary: true; clicked => { root.action(4, 0); } }
+            if root.view.can-correct: ActionButton { text: @tr("Create correction draft"); variant: ButtonVariant.secondary; clicked => { root.action(4, 0); } }
         }
         if root.view.snapshot: Panel {
             vertical-stretch: 1;
@@ -291,49 +368,63 @@ export component FinalizationPage inherits FocusScope {
                 accessible-label: @tr("Finalized placements");
                 accessible-item-count: root.view.snapshot-rows.length;
                 for entry[index] in root.view.snapshot-rows: VerticalLayout {
-                    width: snapshot-list.visible-width - 12px;
+                    width: snapshot-list.visible-width - Theme.scrollbar-gutter;
                     height: max(56px, self.preferred-height);
-                    padding: Theme.space-medium;
+                    padding-left: Theme.panel-padding-compact;
+                    padding-right: Theme.panel-padding-compact;
+                    padding-top: Theme.space-medium;
                     spacing: Theme.space-small;
                     accessible-role: list-item;
                     accessible-item-index: index;
                     accessible-label: entry.name;
                     accessible-description: entry.time + " · " + entry.room + (entry.locked ? " · " + @tr("Locked") : "");
                     Text { text: entry.name; color: Theme.text; font-weight: 600; wrap: word-wrap; accessible-role: none; }
-                    Text { text: entry.time + " · " + entry.room + (entry.locked ? " · " + @tr("Locked") : ""); color: Theme.text-muted; wrap: word-wrap; accessible-role: none; }
-                    Rectangle { height: 1px; background: Theme.border; }
+                    Text { text: entry.time + " · " + entry.room + (entry.locked ? " · " + @tr("Locked") : ""); font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; accessible-role: none; }
+                    Divider {}
                 }
             }
         }
-        if !root.view.snapshot && root.view.has-term: FinalCounts { view: root.view; navigate(target) => { root.navigate(target); } }
-        if !root.view.snapshot && root.view.confirming: Panel {
-            VerticalLayout {
-                padding: Theme.space-medium;
-                spacing: Theme.space-small;
-                Text { text: @tr("Finalization saves a read-only version. Use a correction draft for later edits."); color: Theme.text-muted; wrap: word-wrap; }
-                HorizontalLayout {
-                    spacing: Theme.space-large;
-                    FinalMetric { label: @tr("Placements"); value: root.view.placed; }
-                    FinalMetric { label: @tr("Locked placements"); value: root.view.locked; }
-                    FinalMetric { label: @tr("Version for export"); value: root.view.next-version; }
+        if !root.view.snapshot && root.view.has-term: check-scroll := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: check-body.preferred-height;
+            check-body := VerticalLayout {
+                width: check-scroll.visible-width - Theme.scrollbar-gutter;
+                height: self.preferred-height;
+                spacing: Theme.space-md;
+                FinalCounts { view: root.view; navigate(target) => { root.navigate(target); } }
+                if root.view.confirming: Panel {
+                    VerticalLayout {
+                        padding: Theme.panel-padding;
+                        spacing: Theme.space-md;
+                        Text { text: @tr("Finalization saves a read-only version. Use a correction draft for later edits."); color: Theme.text-muted; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: Theme.space-md;
+                            FinalMetric { label: @tr("Placements"); value: root.view.placed; }
+                            FinalMetric { label: @tr("Locked placements"); value: root.view.locked; }
+                            FinalMetric { label: @tr("Version for export"); value: root.view.next-version; tone: Tone.info; }
+                        }
+                        if root.view.needs-ack: CheckBox {
+                            text: @tr("I reviewed the remaining warnings and pending conditions.");
+                            min-height: Theme.control-height;
+                            checked: root.view.acknowledged;
+                            toggled => { root.action(5, self.checked ? 1 : 0); }
+                        }
+                        if root.view.needs-ack && !root.view.acknowledged: Text { text: @tr("Acknowledge the remaining warnings before finalizing."); font-size: Theme.font-small; color: Theme.warning; wrap: word-wrap; }
+                    }
                 }
-                if root.view.needs-ack: CheckBox {
-                    text: @tr("I reviewed the remaining warnings and pending conditions.");
-                    min-height: Theme.control-height;
-                    checked: root.view.acknowledged;
-                    toggled => { root.action(5, self.checked ? 1 : 0); }
-                }
-                if root.view.needs-ack && !root.view.acknowledged: Text { text: @tr("Acknowledge the remaining warnings before finalizing."); color: Theme.text-muted; wrap: word-wrap; }
             }
         }
-        if !root.view.snapshot: Rectangle { vertical-stretch: 1; }
+        if !root.view.snapshot && !root.view.has-term: Rectangle { vertical-stretch: 1; }
         if !root.view.snapshot && root.view.has-term: HorizontalLayout {
             spacing: Theme.space-medium;
             alignment: end;
-            if root.view.confirming: ActionButton { text: @tr("Cancel"); init => { self.focus(); } clicked => { root.action(2, 0); } }
-            if !root.view.confirming && root.view.has-final: ActionButton { text: @tr("Open last finalized version"); clicked => { root.action(6, root.view.latest-version); } }
+            if root.view.confirming: ActionButton { text: @tr("Cancel"); variant: ButtonVariant.subtle; init => { self.focus(); } clicked => { root.action(2, 0); } }
+            if !root.view.confirming && root.view.has-final: ActionButton { text: @tr("Open last finalized version"); variant: ButtonVariant.subtle; clicked => { root.action(6, root.view.latest-version); } }
             ActionButton {
                 text: @tr("Finalize timetable");
+                property <bool> confirming: root.view.confirming;
+                changed confirming => { if !self.confirming && self.enabled { self.focus(); } }
                 primary: self.enabled;
                 enabled: root.view.can-finalize && (!root.view.confirming || !root.view.needs-ack || root.view.acknowledged);
                 accessible-description: self.enabled ? "" : root.view.confirming && root.view.needs-ack && !root.view.acknowledged

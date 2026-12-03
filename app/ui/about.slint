@@ -1,6 +1,6 @@
 import { AboutSlint, ScrollView } from "std-widgets.slint";
 import { Theme, Panel, Icon, Icons, FocusRing } from "theme.slint";
-import { PageHeader } from "components.slint";
+import { Divider, PageHeader, SectionHeader } from "components.slint";
 
 // 웹 링크. 누르면 기본 브라우저로 연다(Rust가 정해 둔 주소만 연다).
 // 화면 읽기 프로그램에는 버튼으로, 설명에 주소를 알린다.
@@ -19,6 +19,7 @@ component LinkButton inherits FocusScope {
         root.open(root.url);
     }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (event.text == Key.Return || event.text == Key.Space) {
             root.open(root.url);
             return accept;
@@ -33,7 +34,7 @@ component LinkButton inherits FocusScope {
     }
 
     HorizontalLayout {
-        spacing: 4px;
+        spacing: Theme.space-small;
         alignment: start;
         Text {
             text: root.text;
@@ -61,17 +62,11 @@ component LinkButton inherits FocusScope {
     }
 }
 
-component SectionTitle inherits Text {
-    font-size: 15px;
-    font-weight: 700;
-    color: Theme.text;
-}
-
 // 왼쪽 이름, 오른쪽 내용
 component InfoRow inherits HorizontalLayout {
     in property <string> key;
     in property <length> key-width: 140px;
-    spacing: 12px;
+    spacing: Theme.space-md;
     min-height: 28px;
     Text {
         text: root.key;
@@ -90,7 +85,7 @@ export component AboutPage inherits VerticalLayout {
     callback open-url(string);
 
     padding: Theme.page-padding;
-    spacing: 14px;
+    spacing: Theme.space-md;
 
     PageHeader {
         title: @tr("About Auler");
@@ -104,21 +99,21 @@ export component AboutPage inherits VerticalLayout {
 
         body := VerticalLayout {
             width: sv.visible-width;
-            spacing: 14px;
-            padding-right: 12px;
-            padding-bottom: 8px;
+            spacing: Theme.space-md;
+            padding-right: Theme.scrollbar-gutter;
+            padding-bottom: Theme.space-medium;
 
             Panel {
                 VerticalLayout {
-                    padding: 16px;
-                    spacing: 6px;
-                    Text { text: "Auler"; font-size: 18px; font-weight: 700; color: Theme.text; }
+                    padding: Theme.panel-padding;
+                    spacing: Theme.space-medium;
+                    Text { text: "Auler"; font-size: Theme.font-dialog; font-weight: 700; color: Theme.text; }
                     Text {
                         text: @tr("Lightweight local timetabling tool for university department offices");
                         color: Theme.text-muted;
                         wrap: word-wrap;
                     }
-                    Rectangle { height: 6px; }
+                    Divider {}
                     InfoRow {
                         key: @tr("Author");
                         LinkButton { text: "Lehwon"; url: "https://github.com/Lehwon"; open(u) => { root.open-url(u); } }
@@ -133,16 +128,16 @@ export component AboutPage inherits VerticalLayout {
                     }
                     InfoRow {
                         key: @tr("Version");
-                        Text { text: root.version; color: Theme.text; vertical-alignment: center; }
+                        Text { text: root.version; font-family: Theme.font-mono; font-size: Theme.font-small; color: Theme.text; vertical-alignment: center; }
                     }
                 }
             }
 
             Panel {
                 VerticalLayout {
-                    padding: 16px;
-                    spacing: 8px;
-                    SectionTitle { text: @tr("Tech stack"); }
+                    padding: Theme.panel-padding;
+                    spacing: Theme.space-medium;
+                    SectionHeader { title: @tr("Tech stack"); show-divider: true; }
                     for item in [
                         { name: "Rust", note: @tr("Language for the core logic and the app") },
                         { name: "Slint", note: @tr("Native user interface, software renderer, no browser engine") },
@@ -158,13 +153,12 @@ export component AboutPage inherits VerticalLayout {
 
             Panel {
                 VerticalLayout {
-                    padding: 16px;
-                    spacing: 8px;
-                    SectionTitle { text: @tr("Open-source components"); }
-                    Text {
-                        text: @tr("Components used directly. Each project keeps its own license.");
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
+                    padding: Theme.panel-padding;
+                    spacing: Theme.space-medium;
+                    SectionHeader {
+                        title: @tr("Open-source components");
+                        subtitle: @tr("Components used directly. Each project keeps its own license.");
+                        show-divider: true;
                     }
                     for c in [
                         { name: "Slint", purpose: @tr("User interface toolkit"), license: "Slint Royalty-free License 2.0", url: "https://github.com/slint-ui/slint" },
@@ -172,13 +166,13 @@ export component AboutPage inherits VerticalLayout {
                         { name: "windows-sys", purpose: @tr("Windows API bindings"), license: "MIT OR Apache-2.0", url: "https://github.com/microsoft/windows-rs" },
                         { name: "Rust std", purpose: @tr("Rust standard library"), license: "MIT OR Apache-2.0", url: "https://github.com/rust-lang/rust" },
                     ]: HorizontalLayout {
-                        spacing: 12px;
+                        spacing: Theme.space-md;
                         min-height: 28px;
                         LinkButton { width: 140px; text: c.name; url: c.url; open(u) => { root.open-url(u); } }
                         Text { text: c.purpose; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                        Text { text: c.license; color: Theme.text-muted; vertical-alignment: center; }
+                        Text { text: c.license; font-size: Theme.font-small; color: Theme.text-muted; vertical-alignment: center; }
                     }
-                    Rectangle { height: 4px; }
+                    Divider {}
                     LinkButton {
                         text: @tr("All third-party components and licenses");
                         url: "https://github.com/Lehwon/Auler/blob/main/THIRD-PARTY.md";
@@ -189,7 +183,7 @@ export component AboutPage inherits VerticalLayout {
 
             Panel {
                 HorizontalLayout {
-                    padding: 16px;
+                    padding: Theme.panel-padding;
                     alignment: start;
                     AboutSlint { }
                 }

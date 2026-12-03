@@ -364,7 +364,7 @@ mod tests {
             prepared
                 .counts
                 .iter()
-                .any(|item| item.label == "배치" && item.value == "68")
+                .any(|item| item.label == "배정 수업" && item.value == "68")
         );
         assert!(
             prepared

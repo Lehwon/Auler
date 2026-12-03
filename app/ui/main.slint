@@ -1,26 +1,37 @@
 import { ComboBox, ScrollView, StandardTableView } from "std-widgets.slint";
 import { Theme, Badge, Tone, Panel, Icons, IconButton, LockSwitch } from "theme.slint";
-import { PageHeader, KeyValue, ActionButton, FilterBar, SearchField, StatusBanner } from "components.slint";
+import { PageHeader, KeyValue, ActionButton, ButtonVariant, Divider, VerticalDivider, SectionHeader, FilterBar, SearchField, StatusBanner } from "components.slint";
 import { Labels } from "labels.slint";
 import { TopBar, NavItem, StatusBar } from "shell.slint";
 import { CardData, PeriodRow, UnassignedData, AltData, TimetableGrid, UnassignedCard, AlternativeRow } from "timetable.slint";
 import { AboutPage } from "about.slint";
 import { SetupFields, WorkspaceStart, WorkspaceSetup } from "workspace.slint";
 import { HomeStats, SemesterHome, HomeTargetList } from "home.slint";
-import { CatalogField, CatalogPage, CatalogRow } from "catalog.slint";
+import { CatalogField, CatalogPage, CatalogRow, CatalogTab } from "catalog.slint";
 import { ImportPage, ImportRow, ImportView } from "import.slint";
 import { ConstraintPage, ConstraintCell, ConstraintEditor, ConstraintGridRow, ConstraintRow, ConstraintView } from "constraints.slint";
 import { WorkbenchPage, WorkChange, WorkChoice, WorkItem, WorkView } from "workbench.slint";
 import { FinalizationPage, FinalRow, FinalView, ReviewQueuePage, ReviewQueueRow, ReviewQueueView } from "review_screen.slint";
 import { ExportPage, ExportView, ExportCommand, ExportConstraint } from "export.slint";
 import { BackupCount, BackupPane, BackupView, RestoreConfirmation } from "backup.slint";
+import { McpCategory, McpCommand, McpConnection, McpPane, McpRequest, McpRequestStatus, McpView } from "mcp.slint";
+import { ChatCommand, ChatStatus, ChatView, AiConnectionsPane, ChatWelcome } from "chatgpt.slint";
+import { ScopeCell, ScopeCommand, ScopeField, ScopeView, ChatScopePage } from "scope.slint";
+import { AiPreviewRow, AiTaskCommand, AiTaskKind, AiTaskView, AiTaskPage } from "ai_task.slint";
+import { AiAssistant, AiHistoryCard, AiHistorySettings, AiMessage, AssistantCommand, AssistantView } from "assistant.slint";
 
 export { CardData, PeriodRow, UnassignedData, AltData, Labels, SetupFields, HomeStats, CatalogRow, CatalogField, ImportRow, ImportView }
+export { Theme }
 export { ConstraintCell, ConstraintEditor, ConstraintGridRow, ConstraintRow, ConstraintView }
+export { ChatCommand, ChatStatus, ChatView }
+export { ScopeCell, ScopeCommand, ScopeField, ScopeView }
+export { AiPreviewRow, AiTaskCommand, AiTaskKind, AiTaskView }
+export { AiHistoryCard, AiMessage, AssistantCommand, AssistantView }
 export { WorkChange, WorkChoice, WorkItem, WorkView }
 export { FinalRow, FinalView, ReviewQueueRow, ReviewQueueView }
 export { ExportView, ExportCommand, ExportConstraint }
 export { BackupCount, BackupView }
+export { McpCategory, McpCommand, McpConnection, McpRequest, McpRequestStatus, McpView }
 
 // 선택한 배치의 상세 정보와 대안. 넓은 화면에서는 고정 패널, 좁은 화면에서는 오버레이.
 // 내용이 길면 패널 안에서 스크롤한다.
@@ -43,36 +54,37 @@ component DetailPanel inherits Panel {
         content-height: dl.preferred-height;
         dl := VerticalLayout {
             width: ds.visible-width;
-            padding: 14px;
-            spacing: 4px;
-            HorizontalLayout {
-                Text { text: @tr("Details"); font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            padding: Theme.panel-padding-compact;
+            spacing: Theme.space-medium;
+            SectionHeader {
+                title: @tr("Details");
+                show-divider: true;
                 if root.closable: IconButton {
                     icon: Icons.close;
                     label: @tr("Close");
                     clicked => { root.close(); }
                 }
             }
-            Rectangle { height: 8px; }
             if !root.has-selection: Text {
                 text: @tr("Select a card to see its details.");
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }
             if root.has-selection: VerticalLayout {
-                spacing: 4px;
-                Text { text: root.card.title; font-size: 18px; font-weight: 700; color: Theme.text; overflow: elide; }
-                Text { text: root.card.detail; color: Theme.text-muted; overflow: elide; }
-                Rectangle { height: 8px; }
-                KeyValue { key: @tr("Placement"); value: Labels.slot(root.day-label, root.card.start, root.card.span); }
-                KeyValue { key: @tr("Students / seats"); value: root.card.students + " / " + root.card.capacity; }
+                spacing: Theme.space-small;
+                Text { text: root.card.title; font-size: Theme.font-section; font-weight: 700; color: Theme.text; overflow: elide; }
+                Text { text: root.card.detail; font-size: Theme.font-small; color: Theme.text-muted; overflow: elide; }
+                Rectangle { height: Theme.space-small; }
+                KeyValue { key: @tr("Placement"); value: Labels.slot(root.day-label, root.card.start, root.card.span); show-divider: true; }
+                KeyValue { key: @tr("Students / seats"); value: root.card.students + " / " + root.card.capacity; show-divider: true; }
                 HorizontalLayout {
-                    height: 32px;
+                    height: Theme.control-height;
                     Text { text: @tr("Hard constraints"); color: Theme.text-muted; vertical-alignment: center; horizontal-stretch: 1; }
                     VerticalLayout { alignment: center; Badge { text: @tr("Passed"); tone: Tone.success; } }
                 }
+                Divider {}
                 HorizontalLayout {
-                    height: 32px;
+                    height: Theme.control-height;
                     Text { text: @tr("Lock"); color: Theme.text-muted; vertical-alignment: center; horizontal-stretch: 1; accessible-role: AccessibleRole.none; }
                     VerticalLayout {
                         alignment: center;
@@ -84,8 +96,9 @@ component DetailPanel inherits Panel {
                         }
                     }
                 }
-                Rectangle { height: 8px; }
-                Text { text: @tr("Alternatives"); font-weight: 700; color: Theme.text; }
+                Divider {}
+                Rectangle { height: Theme.space-small; }
+                Text { text: @tr("Alternatives"); font-size: Theme.font-subheading; font-weight: 700; color: Theme.text; }
                 for alt in root.alternatives: AlternativeRow {
                     data: alt;
                     day-label: Labels.weekday(root.days[alt.day]);
@@ -132,8 +145,10 @@ component TimetablePage inherits Rectangle {
             subtitle: @tr("Weekly workbench") + " · " + root.version-label;
             VerticalLayout { alignment: center; IconButton { icon: Icons.undo; label: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } } }
             VerticalLayout { alignment: center; IconButton { icon: Icons.redo; label: @tr("Redo"); enabled: root.can-redo; clicked => { root.redo(); } } }
+            VerticalLayout { alignment: center; VerticalDivider { height: 20px; } }
             ActionButton { text: @tr("Reschedule"); enabled: root.interactive; }
             ActionButton { text: @tr("Auto schedule"); primary: true; enabled: root.interactive; }
+            VerticalLayout { alignment: center; VerticalDivider { height: 20px; } }
             ActionButton { text: @tr("Validate & finalize"); enabled: root.interactive; }
         }
 
@@ -236,7 +251,7 @@ component TimetablePage inherits Rectangle {
         width: 320px;
         height: content.height;
         drop-shadow-blur: 16px;
-        drop-shadow-color: #0000002e;
+        drop-shadow-color: Theme.shadow-overlay;
         closable: true;
         has-selection: root.has-selection;
         card: root.has-selection ? root.cards[root.selected] : root.cards[0];
@@ -321,6 +336,7 @@ export component AppWindow inherits Window {
     in property <bool> can-redo;
     in property <string> app-version;
     in property <bool> live-workspace;
+    in property <string> project-name;
     in-out property <bool> workspace-start;
     in-out property <int> setup-mode: -1;
     in property <bool> workspace-open;
@@ -366,6 +382,7 @@ export component AppWindow inherits Window {
         ? root.term-index < 0 ? "" : root.home-stats.editing ? Labels.draft(root.draft-version) : Labels.finalized(root.finalized-version)
         : Labels.draft(3);
     in-out property <int> page: 3;
+    in-out property <int> settings-tab: 0;
     changed page => { if root.page != 5 { root.export-closed(); } }
     in-out property <int> language-index: 0;
     in-out property <int> selected: 3;
@@ -413,6 +430,27 @@ export component AppWindow inherits Window {
     callback export-closed();
     callback export-viewport(float);
     in property <BackupView> backup-view;
+    in property <McpView> mcp-view;
+    in property <ChatView> chat-view;
+    callback chatgpt-action(ChatCommand, int);
+    in property <ScopeView> scope-view;
+    callback scope-action(ScopeCommand, int);
+    callback scope-range-changed(string);
+    in property <AiTaskView> ai-task-view;
+    in-out property <int> ai-resume-page: 9;
+    callback ai-task-start(AiTaskKind, string);
+    callback ai-task-action(AiTaskCommand, int);
+    callback ai-task-text(string);
+    in property <AssistantView> assistant-view;
+    in-out property <bool> assistant-open;
+    in-out property <string> assistant-prompt;
+    in-out property <int> assistant-template: -1;
+    property <bool> wide-window;
+    property <bool> assistant-docked: root.assistant-open && root.wide-window && !root.workspace-start && root.setup-mode < 0 && !root.backup-view.pending && !root.chat-view.welcome;
+    property <bool> assistant-timetable: root.page == 3 && root.home-filter != 4 && root.home-filter != 7;
+    callback assistant-action(AssistantCommand, int, string);
+    in property <int> mcp-received;
+    callback mcp-action(McpCommand, int);
     in-out property <bool> export-backup-active;
     callback save-backup();
     callback open-restored();
@@ -431,6 +469,7 @@ export component AppWindow inherits Window {
     out property <bool> compact-timetable;
     changed width => {
         root.compact-timetable = root.width < 1236px;
+        root.wide-window = root.width >= 1440px;
     }
 
     // 테스트용: 현재 화면 레이아웃의 최소 크기. 창 최소 크기(1024×640) 이하여야 잘리지 않는다.
@@ -438,18 +477,49 @@ export component AppWindow inherits Window {
     out property <length> layout-min-height: root-layout.min-height;
 
     root-layout := VerticalLayout {
-        TopBar {
+        top := TopBar {
+            compact: root.compact-timetable;
             department: root.department;
-            term-label: Labels.term-label(root.year, root.term);
+            project-name: root.project-name;
+            term-label: root.live-workspace ? root.selected-term-label : Labels.term-label(root.year, root.term);
             version: root.context-version;
-            workspace-visible: !root.workspace-start && root.setup-mode < 0;
+            workspace-visible: !root.workspace-start && root.setup-mode < 0 && (root.workspace-open || !root.live-workspace);
             live-workspace: root.live-workspace;
             term-options: root.term-options;
             term-index: root.term-index;
             language-index: root.language-index;
+            assistant-enabled: root.live-workspace && root.workspace-open && root.term-index >= 0;
+            assistant-open: root.assistant-open;
+            assistant => { root.assistant-action(AssistantCommand.toggle, 0, ""); }
             language-selected(index) => { root.language-selected(index); }
             term-selected(index) => { root.term-selected(index); }
-            change-workspace => { root.workspace-error = ""; root.workspace-start = true; }
+            new-workspace => { root.begin-setup(0); }
+            change-workspace => { root.open-workspace(); }
+        }
+
+        if !root.workspace-start && root.setup-mode < 0 && root.page != 0 && root.workspace-error != "": StatusBanner {
+            message: root.workspace-error;
+            tone: Tone.danger;
+        }
+
+        if root.mcp-received > 0 && !root.workspace-start && root.setup-mode < 0: VerticalLayout {
+            padding-left: Theme.page-padding;
+            padding-right: Theme.page-padding;
+            padding-top: Theme.space-medium;
+            StatusBanner {
+                message: @tr("Received {n} review draft from MCP" | "Received {n} review drafts from MCP" % root.mcp-received);
+                tone: Tone.info;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    ActionButton { text: @tr("Open review inbox"); primary: true; clicked => { root.mcp-action(McpCommand.review-received, 0); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    ActionButton { text: @tr("Dismiss"); variant: ButtonVariant.subtle; clicked => { root.mcp-action(McpCommand.dismiss-received, 0); } }
+                }
+            }
         }
 
         if root.workspace-start && root.setup-mode < 0: WorkspaceStart {
@@ -463,6 +533,13 @@ export component AppWindow inherits Window {
             open-example => { root.open-example(); }
             restore-backup => { root.restore-backup(); }
             return-to-workspace => { root.workspace-error = ""; root.workspace-start = false; }
+            mcp-settings => { root.settings-tab = 2; root.page = 6; root.workspace-start = false; }
+            chatgpt-settings => {
+                root.settings-tab = 1;
+                root.page = 6;
+                root.workspace-start = false;
+                root.chatgpt-action(ChatCommand.startup, 0);
+            }
         }
         if root.setup-mode >= 0: WorkspaceSetup {
             vertical-stretch: 1;
@@ -479,20 +556,35 @@ export component AppWindow inherits Window {
         if !root.workspace-start && root.setup-mode < 0: HorizontalLayout {
             vertical-stretch: 1;
 
-            Rectangle {
+            if root.workspace-open || !root.live-workspace: Rectangle {
                 width: root.page == 3 ? 56px : 208px;
+                background: Theme.sidebar-bg;
                 accessible-role: AccessibleRole.tab-list;
                 accessible-label: @tr("Main menu");
                 VerticalLayout {
                     padding: Theme.space-medium;
                     spacing: Theme.space-small;
                     NavItem { icon: Icons.home; label: @tr("Home"); compact: root.page == 3; active: root.page == 0; clicked => { root.page = 0; } }
-                    NavItem { icon: Icons.data; label: @tr("Data"); compact: root.page == 3; active: root.page == 1 || (root.page == 8 && !root.import-view.from-review); clicked => { root.page = 1; } }
-                    NavItem { icon: Icons.constraints; label: @tr("Constraints"); compact: root.page == 3; active: root.page == 2; clicked => { root.home-filter = 0; root.page = 2; } }
-                    NavItem { icon: Icons.timetable; label: @tr("Timetable"); compact: root.page == 3; active: root.page == 3; clicked => { root.home-filter = 0; root.page = 3; } }
+                    VerticalLayout {
+                        padding-top: Theme.space-small;
+                        padding-bottom: Theme.space-small;
+                        padding-left: root.page == 3 ? Theme.space-small : Theme.space-medium;
+                        padding-right: root.page == 3 ? Theme.space-small : Theme.space-medium;
+                        Divider {}
+                    }
+                    NavItem { icon: Icons.data; label: @tr("Data"); compact: root.page == 3; active: root.page == 1 || root.page == 9 || (root.page == 8 && !root.import-view.from-review); clicked => { root.page = 1; } }
+                    NavItem { icon: Icons.constraints; label: @tr("Constraints"); compact: root.page == 3; active: root.page == 2 || (root.page == 10 && root.ai-task-view.kind == AiTaskKind.memo); clicked => { root.home-filter = 0; root.page = 2; } }
+                    NavItem { icon: Icons.timetable; label: @tr("Timetable"); compact: root.page == 3; active: root.page == 3 || (root.page == 10 && (root.ai-task-view.kind == AiTaskKind.explain || root.ai-task-view.kind == AiTaskKind.alternatives)); clicked => { root.home-filter = 0; root.page = 3; } }
                     NavItem { icon: Icons.review; label: @tr("Review"); compact: root.page == 3; active: root.page == 4 || (root.page == 8 && root.import-view.from-review); count: root.live-workspace ? root.review-count : 3; clicked => { root.page = 4; } }
-                    NavItem { icon: Icons.export; label: @tr("Export & Handover"); compact: root.page == 3; active: root.page == 5; clicked => { root.page = 5; } }
+                    NavItem { icon: Icons.export; label: @tr("Export & Handover"); compact: root.page == 3; active: root.page == 5 || (root.page == 10 && (root.ai-task-view.kind == AiTaskKind.notice || root.ai-task-view.kind == AiTaskKind.handover)); clicked => { root.page = 5; } }
                     Rectangle { vertical-stretch: 1; }
+                    VerticalLayout {
+                        padding-top: Theme.space-small;
+                        padding-bottom: Theme.space-small;
+                        padding-left: root.page == 3 ? Theme.space-small : Theme.space-medium;
+                        padding-right: root.page == 3 ? Theme.space-small : Theme.space-medium;
+                        Divider {}
+                    }
                     NavItem { icon: Icons.settings; label: @tr("Settings"); compact: root.page == 3; active: root.page == 6; clicked => { root.page = 6; } }
                     NavItem { icon: Icons.info; label: @tr("About"); compact: root.page == 3; active: root.page == 7; clicked => { root.page = 7; } }
                 }
@@ -531,7 +623,7 @@ export component AppWindow inherits Window {
                 days: root.days;
                 periods: root.periods;
                 editable: root.home-stats.editing;
-                compact: root.compact-timetable;
+                compact: root.compact-timetable || root.assistant-docked;
                 locked: root.locked-count;
                 unassigned: root.unassigned-count;
                 conflicts: root.conflict-count;
@@ -546,6 +638,7 @@ export component AppWindow inherits Window {
                 can-move(i, day, period) => { return root.can-move(i, day, period); }
                 move-card(i, day, period) => { return root.move-card(i, day, period); }
                 validate => { root.navigate-home-target(7); }
+                ai-task(kind) => { root.ai-task-start(kind, ""); }
             }
             if root.page == 1 && !root.live-workspace: DataPage {
                 horizontal-stretch: 1;
@@ -621,12 +714,14 @@ export component AppWindow inherits Window {
                 option(field, value) => { root.constraint-option(field, value); }
                 text(field, value) => { root.constraint-text(field, value); }
                 grid-cell(day, period, first) => { root.constraint-grid-cell(day, period, first); }
+                ai-memo => { root.ai-task-start(AiTaskKind.memo, ""); }
             }
             if root.live-workspace && root.page == 3 && root.home-filter == 4: HomeTargetList {
                 horizontal-stretch: 1;
                 title: @tr("Hard conflicts");
                 empty-message: @tr("No hard conflicts in the current version.");
                 entries: root.hard-conflicts;
+                open-timetable => { root.home-filter = 0; root.page = 3; }
             }
             if root.live-workspace && root.page == 3 && root.home-filter == 7: FinalizationPage {
                 horizontal-stretch: 1;
@@ -652,6 +747,7 @@ export component AppWindow inherits Window {
                 action(command, index) => { root.export-command(command, index); }
                 viewport(width) => { root.export-viewport(width); }
                 finalize => { root.navigate-home-target(7); }
+                ai-task(kind) => { root.ai-task-start(kind, ""); }
                 save-backup => { root.save-backup(); }
                 restore-backup => { root.restore-backup(); }
             }
@@ -662,36 +758,133 @@ export component AppWindow inherits Window {
                 command(code) => { root.import-command(code); }
                 select-row(row) => { root.import-select(row); }
                 check-row(row, checked) => { root.import-check(row, checked); }
+                convert-ai => { root.scope-action(ScopeCommand.start-workbook, 0); }
+            }
+            if root.live-workspace && root.page == 9: ChatScopePage {
+                horizontal-stretch: 1;
+                view: root.scope-view;
+                term: root.selected-term-label;
+                connection-notice: root.chat-view.notice-error ? root.chat-view.notice : "";
+                action(command, value) => { root.scope-action(command, value); }
+                range-changed(value) => { root.scope-range-changed(value); }
+                chatgpt-action(command, value) => { root.chatgpt-action(command, value); }
+            }
+            if root.live-workspace && root.page == 10: AiTaskPage {
+                horizontal-stretch: 1;
+                view: root.ai-task-view;
+                term: root.selected-term-label;
+                connection-notice: root.chat-view.notice-error ? root.chat-view.notice : "";
+                action(command, value) => { root.ai-task-action(command, value); }
+                edit-text(value) => { root.ai-task-text(value); }
+                chatgpt-action(command, value) => { root.chatgpt-action(command, value); }
             }
             if root.live-workspace && root.page == 6: VerticalLayout {
                 horizontal-stretch: 1;
                 padding: Theme.page-padding;
-                spacing: Theme.space-medium;
-                PageHeader { title: @tr("Settings"); subtitle: @tr("Workspace storage"); }
-                BackupPane {
+                spacing: Theme.space-md;
+                PageHeader {
+                    title: root.settings-tab == 2 ? @tr("MCP settings") : root.settings-tab == 1 ? @tr("AI connections") : @tr("Settings");
+                    subtitle: root.settings-tab == 2 ? @tr("Choose what external agents can access.") : root.settings-tab == 1 ? @tr("Use AI when you choose. Local scheduling works offline.") : @tr("Workspace storage");
+                    if root.settings-tab == 2: ActionButton { text: @tr("Back to AI connections"); variant: ButtonVariant.subtle; clicked => { root.settings-tab = 1; } }
+                    if root.settings-tab == 1 && root.ai-resume-page == 9 && root.scope-view.active: ActionButton { text: @tr("Return to data preview"); variant: ButtonVariant.subtle; clicked => { root.page = 9; } }
+                    if root.settings-tab == 1 && root.ai-resume-page == 10 && root.ai-task-view.active: ActionButton { text: @tr("Return to data preview"); variant: ButtonVariant.subtle; clicked => { root.page = 10; } }
+                    if !root.workspace-open: ActionButton { text: @tr("Workspaces"); variant: ButtonVariant.subtle; clicked => { root.workspace-start = true; } }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-medium;
+                    accessible-role: tab-list;
+                    accessible-label: @tr("Settings");
+                    if root.workspace-open: CatalogTab { title: @tr("Workspace storage"); current: root.settings-tab == 0; activated => { root.settings-tab = 0; } }
+                    CatalogTab { title: @tr("AI connections"); current: root.settings-tab != 0; activated => { root.settings-tab = 1; } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if root.settings-tab == 0: BackupPane {
                     vertical-stretch: 1;
                     view: root.backup-view;
                     save-backup => { root.save-backup(); }
                     restore-backup => { root.restore-backup(); }
+                }
+                if root.settings-tab == 1: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: Theme.space-md;
+                    AiConnectionsPane {
+                        vertical-stretch: 1;
+                        chat: root.chat-view;
+                        mcp-on: root.mcp-view.enabled;
+                        workspace-open: root.workspace-open;
+                        init => { root.chatgpt-action(ChatCommand.load, 0); root.assistant-action(AssistantCommand.load, 0, ""); }
+                        action(kind, value) => { root.chatgpt-action(kind, value); }
+                        open-mcp => { root.settings-tab = 2; }
+                        workspaces => { root.workspace-start = !root.workspace-open; root.page = 0; }
+                    }
+                    if root.workspace-open: Panel {
+                        vertical-stretch: 0;
+                        VerticalLayout {
+                            padding: Theme.panel-padding;
+                            spacing: Theme.space-medium;
+                            SectionHeader { title: @tr("AI history"); }
+                            AiHistorySettings { view: root.assistant-view; retain(value) => { root.assistant-action(AssistantCommand.retain, value ? 1 : 0, ""); } }
+                        }
+                    }
+                }
+                if root.settings-tab == 2: McpPane {
+                    vertical-stretch: 1;
+                    view: root.mcp-view;
+                    department: root.department;
+                    term-options: root.term-options;
+                    term-index: root.term-index;
+                    action(kind, value) => { root.mcp-action(kind, value); }
+                    term-selected(index) => { root.term-selected(index); }
+                    change-workspace => { root.workspace-error = ""; root.workspace-start = true; }
+                    review => { root.navigate-home-target(5); }
                 }
             }
             if root.page != 1 && root.page != 3 && root.page != 7 && !root.live-workspace: PlaceholderPage {
                 horizontal-stretch: 1;
                 title: root.page == 0 ? @tr("Home") : root.page == 2 ? @tr("Constraints") : root.page == 4 ? @tr("Review") : root.page == 5 ? @tr("Export & Handover") : root.page == 8 ? @tr("Import") : @tr("Settings");
             }
+            if root.assistant-docked: Rectangle { width: 472px; }
         }
 
         StatusBar {
-            left-text: root.backup-view.busy && root.workspace-start ? @tr("Checking workspace copy…") : root.workspace-start ? @tr("You can start without signing in.") : @tr("Local workspace");
+            left-text: root.backup-view.busy && root.workspace-start ? @tr("Checking workspace copy…") : root.workspace-start || (root.live-workspace && !root.workspace-open) ? @tr("You can start without signing in.") : @tr("Local workspace");
             right-text: "Auler " + root.app-version + (root.sample-workspace || !root.live-workspace ? " · " + @tr("Sample department data") : "");
         }
     }
 
+    if root.assistant-open && !root.workspace-start && root.setup-mode < 0 && !root.backup-view.pending && !root.chat-view.welcome: AiAssistant {
+        x: parent.width - self.width - 16px;
+        y: top.height + 10px;
+        width: min(456px, parent.width - 36px);
+        height: parent.height - self.y - 42px;
+        view: root.assistant-view;
+        chat: root.chat-view;
+        project: root.project-name == "" ? root.department : root.project-name;
+        term: root.selected-term-label;
+        prompt <=> root.assistant-prompt;
+        chosen <=> root.assistant-template;
+        selection: root.assistant-timetable && root.workbench-view.has-selection ? root.workbench-view.title : root.page == 5 ? root.export-view.source-version : "";
+        meeting-key: root.assistant-timetable ? root.workbench-view.meeting-key : "";
+        page: root.page == 3 && !root.assistant-timetable ? 0 : root.page;
+        editable-term: root.home-stats.editing;
+        has-meeting: root.workbench-view.has-selection;
+        placed: root.workbench-view.placed;
+        locked: root.workbench-view.locked;
+        finalized: root.export-view.versions.length > 0;
+        busy: root.scope-view.pending || root.ai-task-view.pending;
+        action(command, value, prompt) => { root.assistant-action(command, value, prompt); }
+        connection(command, value) => { root.chatgpt-action(command, value); }
+    }
     if root.backup-view.pending: RestoreConfirmation {
         width: root.width;
         height: root.height;
         view: root.backup-view;
         open => { root.open-restored(); }
         cancel => { root.keep-workspace(); }
+    }
+    if root.chat-view.welcome && !root.backup-view.pending: ChatWelcome {
+        width: root.width;
+        height: root.height;
+        action(kind, value) => { root.chatgpt-action(kind, value); }
     }
 }

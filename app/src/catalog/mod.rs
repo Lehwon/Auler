@@ -43,6 +43,7 @@ struct Draft {
     operations: Vec<Op>,
 }
 
+#[derive(Default)]
 struct DraftField {
     value: SharedString,
     issue: Option<FieldIssue>,
@@ -209,6 +210,18 @@ pub(crate) fn bind(ui: &AppWindow, state: &Rc<RefCell<Session>>) {
                 model.set_row_data(index, row);
             }
             ui.set_catalog_error("".into());
+            if index == 6
+                && session.catalog.kind() == Kind::Section
+                && let Some(draft) = session.catalog.draft.as_mut()
+                && matches!(draft.mode, 1 | 2)
+                && let Some(size) = section_field_count(draft)
+                && size != model.row_count()
+            {
+                if size > draft.fields.len() {
+                    draft.fields.resize_with(size, DraftField::default);
+                }
+                render(&ui, session);
+            }
         }
     });
     handler!(on_catalog_apply, |ui, session| {
@@ -382,18 +395,23 @@ pub(crate) fn render(ui: &AppWindow, session: &mut Session) {
             5 => labels.invoke_catalog_delete_title(draft.title.clone()),
             _ => draft.title.clone(),
         };
-        let field_keys = if draft.mode == 3 {
-            kind.bulk_field()
-                .map(|index| &kind.field_keys()[index..=index])
-                .unwrap_or_default()
+        let first = if draft.mode == 3 {
+            kind.bulk_field().unwrap_or_default()
         } else {
-            kind.field_keys()
+            0
         };
-        let fields = field_keys
+        let visible = if kind == Kind::Section && matches!(draft.mode, 1 | 2) {
+            section_field_count(draft).unwrap_or(draft.fields.len())
+        } else {
+            draft.fields.len()
+        };
+        let fields = draft
+            .fields
             .iter()
-            .zip(&draft.fields)
-            .map(|(key, field)| CatalogField {
-                label: labels.invoke_catalog_label((*key).into()),
+            .take(visible)
+            .enumerate()
+            .map(|(index, field)| CatalogField {
+                label: field_label(&labels, kind, first + index, true),
                 value: field.value.clone(),
                 error: match &field.issue {
                     Some(FieldIssue::Duplicate) => labels.get_catalog_duplicate(),
@@ -439,12 +457,12 @@ pub(crate) fn render(ui: &AppWindow, session: &mut Session) {
             || item.fields.clone(),
             |data| values::readable_fields(data, item, ui.get_language_index() == 0),
         );
-        let fields = kind
-            .field_keys()
-            .iter()
-            .zip(values)
-            .map(|(key, value)| CatalogField {
-                label: labels.invoke_catalog_detail_label((*key).into()),
+        let fields = values
+            .into_iter()
+            .enumerate()
+            .filter(|(index, value)| *index < kind.field_keys().len() || !value.is_empty())
+            .map(|(index, value)| CatalogField {
+                label: field_label(&labels, kind, index, false),
                 value: value.into(),
                 error: "".into(),
             })
@@ -457,6 +475,30 @@ pub(crate) fn render(ui: &AppWindow, session: &mut Session) {
     ui.set_catalog_editor(mode);
     ui.set_catalog_fields(model(fields));
     ui.set_catalog_preview(model(lines));
+}
+
+fn section_field_count(draft: &Draft) -> Option<usize> {
+    let split = draft.fields.get(6)?.value.as_str();
+    let mut parts = 0;
+    let mut periods = 0u8;
+    for span in split.split('+') {
+        let span = span.trim().parse::<u8>().ok().filter(|n| *n > 0)?;
+        periods = periods.checked_add(span)?;
+        parts += 1;
+    }
+    Some(Kind::Section.field_keys().len() + 3 * parts)
+}
+
+fn field_label(labels: &Labels, kind: Kind, index: usize, editing: bool) -> SharedString {
+    if let Some(key) = kind.field_keys().get(index) {
+        return if editing {
+            labels.invoke_catalog_label((*key).into())
+        } else {
+            labels.invoke_catalog_detail_label((*key).into())
+        };
+    }
+    let offset = index - kind.field_keys().len();
+    labels.invoke_catalog_part_field((offset / 3 + 1) as i32, (offset % 3) as i32, editing)
 }
 
 fn fields(values: impl IntoIterator<Item = String>) -> Vec<DraftField> {
@@ -535,6 +577,12 @@ fn begin(ui: &AppWindow, session: &mut Session, mode: i32) {
             }
         }
         _ => return,
+    }
+    if kind == Kind::Section
+        && matches!(draft.mode, 1 | 2)
+        && let Some(size) = section_field_count(&draft)
+    {
+        draft.fields.resize_with(size, DraftField::default);
     }
     catalog.draft = Some(draft);
 }

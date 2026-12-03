@@ -1,38 +1,96 @@
+import { Palette } from "std-widgets.slint";
+
 export enum Tone { neutral, info, success, warning, danger }
 
-// 밝은 업무 화면의 색상과 기본 밀도.
+// 밝은 업무 화면의 색상, 타이포그래피, 간격, 반경 토큰.
 export global Theme {
-    out property <color> bg: #F7F8FA;
-    out property <color> surface: #FFFFFF;
-    out property <color> text: #182230;
-    out property <color> text-muted: #475569;
-    out property <color> text-subtle: #5F6F85;
-    out property <color> border: #E3E7EE;
-    out property <color> action: #2456A6;
-    out property <color> action-hover: #1B4280;
-    out property <color> action-soft: #E7EEF9;
-    out property <color> neutral-soft: #EEF1F5;
-    out property <color> success: #1E7A46;
-    out property <color> success-soft: #E5F4EA;
-    out property <color> warning: #9A5B00;
-    out property <color> warning-soft: #FDF1DC;
-    out property <color> danger: #B42318;
-    out property <color> danger-soft: #FDE8E6;
-    // 키보드 포커스 표시. 배경과 3:1 이상 대비가 나야 한다 (WCAG 2.2 2.4.13 참고).
-    out property <color> focus: #182230;
+    in-out property <bool> high-contrast;
+    in-out property <bool> contrast-dark;
+    in-out property <bool> ime-composing;
+    in-out property <bool> korean: true;
+    in-out property <color> contrast-surface: #000000;
+    in-out property <color> contrast-text: #FFFFFF;
+    in-out property <color> contrast-selection: #FFFFFF;
+    in-out property <color> contrast-selection-text: #000000;
 
+    // 표면 계층: 캔버스(bg) < 사이드바/카드(surface) < 보조 표면(surface-subtle)
+    out property <color> bg: root.high-contrast ? root.contrast-surface : #F3F5F9;
+    out property <color> sidebar-bg: root.high-contrast ? root.contrast-surface : #FFFFFF;
+    out property <color> surface: root.high-contrast ? root.contrast-surface : #FFFFFF;
+    out property <color> surface-subtle: root.high-contrast ? root.contrast-surface : #F7F9FC;
+    out property <color> surface-hover: root.high-contrast ? root.contrast-surface : #EEF2F7;
+    out property <color> surface-pressed: root.high-contrast ? root.contrast-surface : #E2E8F0;
+
+    // 텍스트 & 강조 표면 위 글자색
+    out property <color> text: root.high-contrast ? root.contrast-text : #182230;
+    out property <color> text-muted: root.high-contrast ? root.text : #475569;
+    out property <color> text-subtle: root.high-contrast ? root.text : #5A6A80;
+    out property <color> on-action: root.high-contrast ? root.contrast-selection-text : #FFFFFF;
+
+    // 경계선 & 구분선
+    out property <color> border: root.high-contrast ? root.text : #D9E0EA;
+    out property <color> border-subtle: root.high-contrast ? root.text : #E8EDF4;
+    out property <color> border-strong: root.high-contrast ? root.text : #B8C4D4;
+
+    // 브랜드·시맨틱 색상 (액센트 단일 통일)
+    out property <color> action: root.high-contrast ? root.text : #2456A6;
+    out property <color> action-hover: root.high-contrast ? root.text : #1B4385;
+    out property <color> action-pressed: root.high-contrast ? root.text : #15356B;
+    out property <color> action-soft: root.high-contrast ? root.surface : #E7EFFB;
+    out property <color> action-border: root.high-contrast ? root.text : #BBD0F2;
+    out property <color> neutral-soft: root.high-contrast ? root.surface : #EEF2F6;
+    out property <color> neutral-border: root.high-contrast ? root.text : #D5DCE6;
+    out property <color> success: root.high-contrast ? root.text : #1B7340;
+    out property <color> success-soft: root.high-contrast ? root.surface : #E6F5EC;
+    out property <color> success-border: root.high-contrast ? root.text : #B7E2C8;
+    out property <color> warning: root.high-contrast ? root.text : #925300;
+    out property <color> warning-soft: root.high-contrast ? root.surface : #FEF3DC;
+    out property <color> warning-border: root.high-contrast ? root.text : #F3D19C;
+    out property <color> danger: root.high-contrast ? root.text : #B42318;
+    out property <color> danger-hover: root.high-contrast ? root.text : #912018;
+    out property <color> danger-pressed: root.high-contrast ? root.text : #7A1B14;
+    out property <color> danger-soft: root.high-contrast ? root.surface : #FDEBE9;
+    out property <color> danger-border: root.high-contrast ? root.text : #F4BEB8;
+
+    // 키보드 포커스 표시. 배경과 3:1 이상 대비가 나야 한다 (WCAG 2.2 2.4.13 참고).
+    out property <color> focus: root.high-contrast ? root.text : #182230;
+
+    // 모달 스크림 & 오버레이 그림자
+    out property <color> scrim: root.high-contrast ? #000000B0 : #0F172A66;
+    out property <color> shadow-overlay: root.high-contrast ? transparent : #0F172A24;
+    out property <color> shadow-modal: root.high-contrast ? transparent : #0F172A33;
+
+    public function sync-widget-palette() {
+        Palette.color-scheme = root.high-contrast && root.contrast-dark ? ColorScheme.dark : ColorScheme.light;
+    }
+
+    // 반경 & 4px/8px 기반 간격 토큰
+    out property <length> radius-sm: 4px;
     out property <length> radius: 6px;
+    out property <length> radius-lg: 10px;
     out property <length> space-small: 4px;
     out property <length> space-medium: 8px;
+    out property <length> space-md: 12px;
     out property <length> space-large: 16px;
+    out property <length> space-xl: 24px;
     out property <length> page-padding: 20px;
+    out property <length> panel-padding: 16px;
+    out property <length> panel-padding-compact: 12px;
+    out property <length> scrollbar-gutter: 10px;
     out property <length> control-height: 32px;
     out property <length> min-target: 24px;
     out property <length> navigation-height: 40px;
+
+    // 7단 타이포그래피 스케일 및 언어별 시스템 글꼴
+    out property <length> font-kpi: 28px;
+    out property <length> font-title: 21px;
+    out property <length> font-dialog: 18px;
+    out property <length> font-section: 15px;
+    out property <length> font-subheading: 14px;
     out property <length> font-body: 13px;
     out property <length> font-small: 12px;
-    out property <length> font-title: 20px;
-    out property <string> font-family: "Segoe UI";
+    out property <string> font-family: root.korean ? "Malgun Gothic" : "Segoe UI";
+    out property <string> font-mono: "Consolas";
 
     public pure function tone-background(tone: Tone) -> color {
         return tone == Tone.success ? root.success-soft
@@ -48,6 +106,45 @@ export global Theme {
             : tone == Tone.danger ? root.danger
             : tone == Tone.info ? root.action
             : root.text-muted;
+    }
+
+    public pure function tone-border(tone: Tone) -> color {
+        return tone == Tone.success ? root.success-border
+            : tone == Tone.warning ? root.warning-border
+            : tone == Tone.danger ? root.danger-border
+            : tone == Tone.info ? root.action-border
+            : root.neutral-border;
+    }
+
+    // 시간표 강의 카드 팔레트 (고대비 대응 포함)
+    public pure function course-accent(hue: int) -> color {
+        return root.high-contrast ? root.text
+            : hue == 0 ? #2F63C6
+            : hue == 1 ? #287D4B
+            : hue == 2 ? #7950B8
+            : hue == 3 ? #B56A10
+            : hue == 4 ? #177A7A
+            : #B8426A;
+    }
+
+    public pure function course-fill(hue: int) -> color {
+        return root.high-contrast ? root.surface
+            : hue == 0 ? #E6EFFC
+            : hue == 1 ? #E5F4EB
+            : hue == 2 ? #EFE8FA
+            : hue == 3 ? #FDF0DA
+            : hue == 4 ? #E3F4F4
+            : #FCEBF0;
+    }
+
+    public pure function course-border(hue: int) -> color {
+        return root.high-contrast ? root.border
+            : hue == 0 ? #C2D6F7
+            : hue == 1 ? #B8E0C8
+            : hue == 2 ? #D4C2F0
+            : hue == 3 ? #EED1A0
+            : hue == 4 ? #B3DFDF
+            : #EFC2D0;
     }
 }
 
@@ -111,12 +208,15 @@ export component Badge inherits Rectangle {
     in property <string> text;
     in property <Tone> tone: Tone.neutral;
     in property <string> icon: tone == Tone.info ? "" : Icons.for-tone(tone);
+    in property <bool> wrap-text;
     private property <color> ink: Theme.tone-foreground(tone);
 
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 4px;
+    border-radius: Theme.radius-sm;
     background: Theme.tone-background(tone);
+    border-width: 1px;
+    border-color: Theme.high-contrast ? Theme.border : Theme.tone-border(tone);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
 
@@ -138,6 +238,8 @@ export component Badge inherits Rectangle {
             font-weight: 600;
             color: root.ink;
             vertical-alignment: center;
+            wrap: root.wrap-text ? word-wrap : no-wrap;
+            min-width: root.wrap-text ? 0px : self.preferred-width;
             accessible-role: AccessibleRole.none;
         }
     }
@@ -170,6 +272,7 @@ export component IconButton inherits FocusScope {
         }
     }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (root.enabled && (event.text == Key.Return || event.text == Key.Space)) {
             root.clicked();
             return accept;
@@ -184,10 +287,10 @@ export component IconButton inherits FocusScope {
     }
 
     Rectangle {
-        border-radius: 4px;
+        border-radius: Theme.radius;
         border-width: 1px;
-        border-color: Theme.border;
-        background: !root.enabled ? Theme.bg : touch.pressed ? Theme.neutral-soft : touch.has-hover ? #F5F7FA : Theme.surface;
+        border-color: !root.enabled ? Theme.border : touch.has-hover && !Theme.high-contrast ? Theme.border-strong : Theme.border;
+        background: !root.enabled ? Theme.bg : touch.pressed ? Theme.surface-pressed : touch.has-hover ? Theme.surface-hover : Theme.surface;
         Icon {
             text: root.icon;
             font-size: 14px;
@@ -230,6 +333,7 @@ export component LockSwitch inherits FocusScope {
         }
     }
     key-pressed(event) => {
+        if Theme.ime-composing { return reject; }
         if (root.enabled && (event.text == Key.Space || event.text == Key.Return)) {
             root.toggled();
             return accept;

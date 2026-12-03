@@ -1,5 +1,20 @@
-import { Button, LineEdit } from "std-widgets.slint";
-import { Theme, Tone, Panel, Icon, Icons } from "theme.slint";
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Theme, Tone, Panel, Icon, Icons, FocusRing } from "theme.slint";
+
+export enum ButtonVariant { secondary, primary, subtle, danger }
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    background: Theme.high-contrast ? Theme.border : Theme.border-subtle;
+}
+
+export component VerticalDivider inherits Rectangle {
+    width: 1px;
+    horizontal-stretch: 0;
+    background: Theme.border;
+}
 
 export component PageHeader inherits HorizontalLayout {
     in property <string> title;
@@ -15,6 +30,7 @@ export component PageHeader inherits HorizontalLayout {
             font-size: Theme.font-title;
             font-weight: 700;
             color: Theme.text;
+            min-width: 0px;
             overflow: elide;
             accessible-label: root.title;
         }
@@ -22,6 +38,7 @@ export component PageHeader inherits HorizontalLayout {
             text: root.subtitle;
             font-size: Theme.font-small;
             color: Theme.text-muted;
+            min-width: 0px;
             overflow: elide;
         }
     }
@@ -35,29 +52,321 @@ export component PageHeader inherits HorizontalLayout {
     }
 }
 
-export component KeyValue inherits HorizontalLayout {
-    in property <string> key;
-    in property <string> value;
-    min-height: Theme.control-height;
+export component SectionHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> show-divider;
     spacing: Theme.space-medium;
+    vertical-stretch: 0;
 
-    Text {
-        text: root.key;
-        color: Theme.text-muted;
-        vertical-alignment: center;
-        horizontal-stretch: 1;
+    HorizontalLayout {
+        spacing: Theme.space-medium;
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.title;
+                font-size: Theme.font-section;
+                font-weight: 700;
+                color: Theme.text;
+                min-width: 0px;
+                overflow: elide;
+            }
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                font-size: Theme.font-small;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        @children
     }
-    Text {
-        text: root.value;
-        color: Theme.text;
+    if root.show-divider: Divider {}
+}
+
+export component FormField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> error;
+    spacing: Theme.space-small;
+    vertical-stretch: 0;
+
+    if root.label != "": Text {
+        text: root.label;
+        font-size: Theme.font-small;
         font-weight: 600;
-        vertical-alignment: center;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+    }
+    @children
+    if root.hint != "" && root.error == "": Text {
+        text: root.hint;
+        font-size: Theme.font-small;
+        color: Theme.text-subtle;
+        wrap: word-wrap;
+    }
+    if root.error != "": Text {
+        text: root.error;
+        font-size: Theme.font-small;
+        color: Theme.danger;
+        wrap: word-wrap;
     }
 }
 
-export component ActionButton inherits Button {
+export component KeyValue inherits VerticalLayout {
+    in property <string> key;
+    in property <string> value;
+    in property <bool> show-divider;
+    in property <bool> mono;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        min-height: Theme.control-height;
+        spacing: Theme.space-medium;
+
+        Text {
+            text: root.key;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            overflow: elide;
+        }
+        Text {
+            text: root.value;
+            color: Theme.text;
+            font-weight: 600;
+            font-family: root.mono ? Theme.font-mono : Theme.font-family;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if root.show-divider: Divider {}
+}
+
+// 4단계 버튼 위계(secondary / primary / subtle / danger)와 브랜드 색상·고대비·접근성을 통일한 기본 버튼.
+// 기존 `primary: bool` 속성을 하위 호환으로 지원하며 `variant`보다 우선한다.
+export component ActionButton inherits FocusScope {
+    in property <string> text;
+    in property <image> icon;
+    in property <length> icon-size: 18px;
+    in property <bool> primary;
+    in property <ButtonVariant> variant: ButtonVariant.secondary;
+    in property <bool> checkable;
+    in-out property <bool> checked;
+    in property <bool> colorize-icon;
+    out property <bool> pressed: root.enabled && touch.pressed;
+    callback clicked();
+
+    property <bool> keyboard-focus;
+    private property <bool> is-primary: root.primary || root.variant == ButtonVariant.primary;
+    private property <bool> is-danger: !root.is-primary && root.variant == ButtonVariant.danger;
+    private property <bool> is-subtle: !root.is-primary && root.variant == ButtonVariant.subtle;
+    private property <bool> is-filled: root.is-primary || root.checked;
+    private property <color> ink: !root.enabled ? Theme.text-subtle
+        : (root.is-filled || root.is-danger) ? Theme.on-action
+        : root.is-subtle ? (touch.has-hover || touch.pressed ? Theme.text : Theme.text-muted)
+        : Theme.text;
+
+    function activate() {
+        if (root.checkable) {
+            root.checked = !root.checked;
+        }
+        root.clicked();
+    }
+
+    min-width: max(Theme.control-height, layout.min-width);
+    min-height: Theme.control-height;
     preferred-height: Theme.control-height;
     max-height: Theme.control-height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.activate();
+        }
+    }
+    focus-gained(reason) => {
+        root.keyboard-focus = reason == FocusReason.tab-navigation;
+    }
+    focus-lost(reason) => {
+        root.keyboard-focus = false;
+    }
+    key-pressed(event) => {
+        if (Theme.ime-composing) { return reject; }
+        if (root.enabled && (event.text == Key.Return || event.text == Key.Space)) {
+            root.activate();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: Theme.high-contrast
+            ? ((root.is-filled || root.is-danger) && root.enabled ? 2px : 1px)
+            : (root.is-subtle && !touch.has-hover && !touch.pressed ? 0px : 1px);
+        border-color: Theme.high-contrast
+            ? (root.enabled ? Theme.border : Theme.text-subtle)
+            : !root.enabled ? (root.is-subtle ? transparent : Theme.border)
+            : root.is-filled ? (touch.pressed ? Theme.action-pressed : touch.has-hover ? Theme.action-hover : Theme.action)
+            : root.is-danger ? (touch.pressed ? Theme.danger-pressed : touch.has-hover ? Theme.danger-hover : Theme.danger)
+            : root.is-subtle ? (touch.has-hover || touch.pressed ? Theme.border : transparent)
+            : (touch.has-hover || touch.pressed ? Theme.border-strong : Theme.border);
+        background: !root.enabled
+            ? (Theme.high-contrast ? Theme.surface : root.is-subtle ? transparent : root.is-filled ? Theme.neutral-soft : Theme.bg)
+            : Theme.high-contrast
+                ? ((root.is-filled || root.is-danger) ? Theme.contrast-selection : Theme.surface)
+                : root.is-filled
+                    ? (touch.pressed ? Theme.action-pressed : touch.has-hover ? Theme.action-hover : Theme.action)
+                    : root.is-danger
+                        ? (touch.pressed ? Theme.danger-pressed : touch.has-hover ? Theme.danger-hover : Theme.danger)
+                        : root.is-subtle
+                            ? (touch.pressed ? Theme.surface-pressed : touch.has-hover ? Theme.surface-hover : transparent)
+                            : (touch.pressed ? Theme.surface-pressed : touch.has-hover ? Theme.surface-hover : Theme.surface);
+
+        layout := HorizontalLayout {
+            padding-left: root.text == "" ? Theme.space-medium : Theme.space-md;
+            padding-right: root.text == "" ? Theme.space-medium : Theme.space-md;
+            spacing: Theme.space-small;
+            alignment: center;
+
+            if (root.icon.width > 0 && root.icon.height > 0): VerticalLayout {
+                alignment: center;
+                Image {
+                    source: root.icon;
+                    width: root.icon-size;
+                    height: root.icon-size;
+                    colorize: root.colorize-icon ? root.ink : transparent;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if (root.text != ""): Text {
+                text: root.text;
+                color: root.ink;
+                font-weight: (root.is-filled || root.is-danger) ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.activate();
+        }
+    }
+
+    if root.keyboard-focus: FocusRing {
+        x: -2px;
+        y: -2px;
+        width: root.width + 4px;
+        height: root.height + 4px;
+    }
+}
+
+export component TableHeaderCell inherits FocusScope {
+    in property <string> label;
+    in property <bool> sortable: true;
+    in property <bool> sorted;
+    in property <bool> descending;
+    callback clicked();
+    property <bool> keyboard-focus;
+
+    height: Theme.control-height;
+    min-width: 0px;
+    preferred-width: 0px;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled && root.sortable;
+    accessible-action-default => {
+        if (root.enabled && root.sortable) {
+            root.clicked();
+        }
+    }
+    focus-gained(reason) => {
+        root.keyboard-focus = reason == FocusReason.tab-navigation;
+    }
+    focus-lost(reason) => {
+        root.keyboard-focus = false;
+    }
+    key-pressed(event) => {
+        if (Theme.ime-composing) { return reject; }
+        if (root.enabled && root.sortable && (event.text == Key.Return || event.text == Key.Space)) {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        background: root.sortable && root.enabled && touch.pressed ? Theme.surface-pressed
+            : root.sortable && root.enabled && touch.has-hover ? Theme.surface-hover
+            : Theme.surface-subtle;
+        HorizontalLayout {
+            padding-left: Theme.space-medium;
+            padding-right: Theme.space-medium;
+            spacing: Theme.space-small;
+            Text {
+                text: root.label;
+                font-size: Theme.font-small;
+                font-weight: 700;
+                color: root.sorted ? Theme.action : Theme.text-muted;
+                vertical-alignment: center;
+                overflow: elide;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                accessible-role: AccessibleRole.none;
+            }
+            if root.sortable && root.sorted: Text {
+                text: root.descending ? "↓" : "↑";
+                font-size: Theme.font-small;
+                font-weight: 700;
+                color: Theme.action;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled && root.sortable;
+        mouse-cursor: root.sortable ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    if root.keyboard-focus: FocusRing {
+        x: 1px;
+        y: 1px;
+        width: root.width - 2px;
+        height: root.height - 2px;
+        border-radius: Theme.radius-sm;
+    }
+}
+
+export component TermSelector inherits ComboBox {
+    in property <int> selected-index;
+    current-index: root.selected-index;
+    changed selected-index => { root.current-index = root.selected-index; }
 }
 
 export component FilterBar inherits HorizontalLayout {
@@ -70,23 +379,44 @@ export component SearchField inherits LineEdit {
     preferred-height: Theme.control-height;
 }
 
-export component StatusBanner inherits Panel {
+export component StatusBanner inherits Rectangle {
     in property <string> message;
     in property <Tone> tone: Tone.info;
     private property <string> icon: Icons.for-tone(tone);
+    private property <color> accent: Theme.tone-foreground(tone);
 
+    vertical-stretch: 0;
+    border-radius: Theme.radius;
     background: Theme.tone-background(tone);
-    accessible-role: text;
+    border-width: 1px;
+    border-color: Theme.high-contrast ? Theme.border : Theme.tone-border(tone);
+    clip: true;
+    accessible-role: AccessibleRole.text;
     accessible-label: root.message;
     accessible-live-region: root.tone == Tone.danger ? assertive : polite;
 
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 3px;
+        height: parent.height;
+        background: Theme.high-contrast ? Theme.text : root.accent;
+    }
+
     HorizontalLayout {
-        padding: Theme.space-medium;
+        padding-left: Theme.space-md + 2px;
+        padding-right: Theme.space-md;
+        padding-top: Theme.space-medium;
+        padding-bottom: Theme.space-medium;
         spacing: Theme.space-medium;
-        if root.icon != "": Icon {
-            width: 20px;
-            text: root.icon;
-            color: Theme.tone-foreground(root.tone);
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 18px;
+                font-size: 15px;
+                text: root.icon;
+                color: root.accent;
+            }
         }
         Text {
             text: root.message;
@@ -94,7 +424,9 @@ export component StatusBanner inherits Panel {
             vertical-alignment: center;
             wrap: word-wrap;
             horizontal-stretch: 1;
-            accessible-role: none;
+            min-width: 0px;
+            accessible-role: AccessibleRole.none;
         }
+        @children
     }
 }

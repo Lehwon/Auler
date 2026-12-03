@@ -2,6 +2,115 @@
 // 과목명·교원명·강의실 같은 원본 자료는 여기서 다루지 않는다(번역하지 않음).
 // Rust 쪽 문구(표의 상태 열)도 이 전역에서 읽어 같은 번역을 쓴다.
 export global Labels {
+    out property <string> mcp-calendar: @tr("Calendar and periods");
+    out property <string> mcp-courses: @tr("Courses");
+    out property <string> mcp-sections: @tr("Sections");
+    out property <string> mcp-instructors: @tr("Instructors");
+    out property <string> mcp-groups: @tr("Student groups");
+    out property <string> mcp-rooms: @tr("Rooms");
+    out property <string> mcp-equipment: @tr("Equipment");
+    out property <string> mcp-schema-request: @tr("Input format");
+    out property <string> mcp-catalog-request: @tr("Reference data");
+    out property <string> mcp-validate-request: @tr("Validate input");
+    out property <string> mcp-submit-request: @tr("Submit draft");
+    out property <string> mcp-unknown-request: @tr("Unknown request");
+    out property <string> mcp-copied: @tr("Client settings copied.");
+    out property <string> mcp-copy-failed: @tr("Could not copy the settings. Check the clipboard and try again.");
+    out property <string> mcp-missing-shim: @tr("The auler-mcp command is missing. Use the current installer or build the bridge beside Auler.");
+    out property <string> mcp-start-failed: @tr("Could not start the local MCP server. Try enabling it again.");
+    out property <string> mcp-test-passed: @tr("The local MCP connection responded.");
+    out property <string> mcp-test-failed: @tr("The local MCP connection did not respond. Disconnect and enable it again.");
+    out property <string> mcp-scope-changed: @tr("Connection closed because the semester changed. Check the permissions before enabling it again.");
+    out property <string> chat-cancelled: @tr("Connection cancelled.");
+    out property <string> chat-connection-checking: @tr("Checking the ChatGPT connection…");
+    out property <string> chat-models-checking: @tr("Checking available ChatGPT models…");
+    out property <string> chat-testing: @tr("Running the ChatGPT test…");
+    out property <string> chat-disconnecting: @tr("Disconnecting ChatGPT…");
+    out property <string> chat-connection-cancelling: @tr("Cancelling the ChatGPT connection…");
+    out property <string> chat-request-waiting: @tr("Waiting for ChatGPT…");
+    out property <string> chat-request-cancelling: @tr("Cancelling the ChatGPT request…");
+    out property <string> chat-request-cancelled: @tr("ChatGPT request cancelled.");
+    out property <string> ai-attachment-unsupported: @tr("This file type is unsupported.");
+    out property <string> ai-attachment-read: @tr("Could not read the attachment.");
+    out property <string> ai-attachment-size: @tr("Attachments can total up to 10 MB.");
+    out property <string> ai-prompt-size: @tr("Shorten the message and send it again.");
+    out property <string> ai-conversation-title: @tr("AI conversation draft");
+    out property <string> ai-conversation-reply: @tr("The AI returned an unreadable response. Send the message again.");
+    out property <string> ai-conversation-draft: @tr("The AI returned a draft that cannot be used in this semester. Edit the message and try again.");
+    out property <string> ai-conversation-context: @tr("The semester or its data changed. Check the current workspace and send the message again.");
+    out property <string> ai-conversation-save: @tr("Could not save the AI draft to Review.");
+    out property <string> chat-test-cancelled: @tr("ChatGPT test cancelled.");
+    out property <string> chat-cancel-request: @tr("Cancel request");
+    out property <string> chat-timeout: @tr("The browser did not finish connecting in time. Try again.");
+    out property <string> chat-declined: @tr("ChatGPT plan usage was declined. You can grant permission in AI connections.");
+    out property <string> chat-account-mismatch: @tr("The browser returned a different account. Choose the original account or switch accounts.");
+    out property <string> chat-expired: @tr("The ChatGPT connection expired. Connect again.");
+    out property <string> chat-ineligible: @tr("ChatGPT plan usage is unavailable for this account or workspace. You can continue with local work.");
+    out property <string> chat-limit: @tr("This connection reached a usage limit. Open Manage usage to check it.");
+    out property <string> chat-unavailable: @tr("The ChatGPT service is temporarily unavailable. Try again later.");
+    out property <string> chat-network: @tr("Could not reach ChatGPT. Check your internet connection and try again.");
+    out property <string> chat-credentials: @tr("Could not access Windows Credential Manager for Auler. Close any other Auler connection window and try again.");
+    out property <string> chat-busy: @tr("Another Auler window is using this ChatGPT connection. Try again when it finishes.");
+    out property <string> chat-cleanup: @tr("The connection was updated. Auler will retry removing the previous credentials the next time it accesses them.");
+    out property <string> chat-browser: @tr("Could not open the browser or receive its response. Try opening it again.");
+    out property <string> chat-protocol: @tr("Could not verify the ChatGPT response. Try again.");
+    out property <string> chat-request-rejected: @tr("ChatGPT rejected this request. Check the message, attachments, or selected model.");
+    out property <string> chat-incomplete: @tr("ChatGPT stopped before finishing its reply. Try a shorter request.");
+    out property <string> chat-refused: @tr("ChatGPT declined to answer this request.");
+    out property <string> chat-empty-reply: @tr("ChatGPT finished without a reply. Try again.");
+    out property <string> chat-test-passed: @tr("The sample ChatGPT response completed.");
+    public pure function chat_saved_account(number: int) -> string { return @tr("Saved account {0}", number); }
+    out property <string> scope-read-error: @tr("Could not read the selected workbook or worksheet.");
+    out property <string> scope-size-error: @tr("The file or selected values are too large. Choose a smaller file or range.");
+    out property <string> scope-range-error: @tr("Preview a valid cell range, such as A1:D20, before sending.");
+    out property <string> scope-empty: @tr("The selection contains no sendable values.");
+    out property <string> scope-changed: @tr("The reference version changed. Review the selection again before sending.");
+    out property <string> scope-file-changed: @tr("The workbook changed. Choose it again and review the new values.");
+    out property <string> scope-term-changed: @tr("The semester changed. Choose a workbook and review the scope for this semester.");
+    out property <string> workbook-ai-review: @tr("Excel conversion with ChatGPT");
+    out property <string> workbook-ai-review-saved: @tr("The Excel conversion is saved in the review inbox. Select the rows to apply there.");
+    out property <string> scope-bad-response: @tr("The response could not be verified against the selected data. Review the scope and try again.");
+    out property <string> scope-save-failed: @tr("Could not save the review draft. Check the workspace and try again.");
+    out property <string> ai-memo-title: @tr("Draft constraints from a memo");
+    out property <string> ai-explain-title: @tr("Explain this placement");
+    out property <string> ai-alternatives-title: @tr("Suggest placement alternatives");
+    out property <string> ai-notice-title: @tr("Draft a notice");
+    out property <string> ai-handover-title: @tr("Draft a handover memo");
+    out property <string> ai-pick-source: @tr("Select a source for this task.");
+    out property <string> ai-empty-source: @tr("Add a memo or select a source with data to preview.");
+    out property <string> ai-task-changed: @tr("The workspace or reference changed. Return to the source and open the task again.");
+    out property <string> ai-task-term-changed: @tr("The semester changed. Return to the source screen and select data for the new semester.");
+    out property <string> ai-task-read-only: @tr("Open a correction draft before requesting a change to a final semester.");
+    out property <string> ai-confirm-final-version: @tr("Confirm the final version to enable sending.");
+    out property <string> ai-save-error: @tr("Could not save or copy the result. Choose a new file name or check the workspace.");
+    out property <string> ai-copied: @tr("Draft text copied.");
+    out property <string> ai-saved: @tr("Draft text saved.");
+    out property <string> import-schedule-conflict: @tr("This change conflicts with the current timetable or its constraints.");
+    public pure function ai_reference_version(revision: string) -> string { return @tr("Reference revision {0}", revision); }
+    public pure function ai_final_version(version: int) -> string { return @tr("Final version {0}", version); }
+    public pure function ai_local_alternatives(count: int) -> string { return @tr("Locally checked alternatives {0}", count); }
+    public pure function ai_source_rows(count: int) -> string { return @tr("Source rows selected {0}", count); }
+    public pure function import_source_row(number: string) -> string { return @tr("Row {0}", number); }
+    public pure function ai_candidate_number(index: int) -> string { return @tr("Candidate {0}", index); }
+    out property <string> ai_preview_target: @tr("Instructor alias sent");
+    out property <string> ai_preview_memo: @tr("Memo sent");
+    out property <string> ai_preview_days: @tr("Class days");
+    out property <string> ai_preview_periods: @tr("Class periods");
+    out property <string> ai_preview_current: @tr("Current placement sent");
+    out property <string> ai_preview_request: @tr("Additional request sent");
+    out property <string> ai_preview_fields: @tr("Fields sent");
+    out property <string> ai_no_alternative: @tr("No placement alternative passed the local checks in this search.");
+    out property <string> ai_panel_review_result: @tr("Saved for review");
+    public pure function ai_panel_draft_id(id: string) -> string { return @tr("Review draft {0}", id); }
+    public pure function ai_panel_sources(source: string, count: int) -> string { return @tr("{0} · Source rows {1}", source, count); }
+    public pure function ai_selection_count(count: int) -> string { return @tr("{n} selected item" | "{n} selected items" % count); }
+    public pure function ai_conditions_count(count: int) -> string { return @tr("Include selected constraints ({0})", count); }
+    public pure function scope_column(column: string) -> string { return @tr("Column {0}", column); }
+    public pure function scope_omitted(excluded: int, skipped: int, aliases: int) -> string { return @tr("Excluded {0} · Formula/error cells skipped {1} · Aliases {2}", excluded, skipped, aliases); }
+    public pure function scope_wire_location(file: string, sheet: string) -> string { return @tr("Sent labels · {0} / {1}", file, sheet); }
+    public pure function scope_merges(spans: string) -> string { return @tr("Merged ranges · {0}", spans); }
+    public pure function scope_wire_range(range: string) -> string { return @tr("Confirmed range {0}", range); }
+    public pure function scope_skipped_merges(count: int) -> string { return @tr("Merges outside the included cells · {0}", count); }
     pure callback backup-open-error(string, string) -> string;
     backup-open-error(path, reason) => { return @tr("Could not open the verified copy at {0}. {1}", path, reason); }
     out property <string> backup-terms: @tr("Semesters");
@@ -205,13 +314,19 @@ export global Labels {
     out property <string> work_locked: @tr("Locked meeting");
     out property <string> work_unlocked: @tr("Unlocked meeting");
     out property <string> work_solver_applied: @tr("Applied schedule result");
-    public pure function work_part(title: string, part: int) -> string { return @tr("{0} · Part {1}", title, part); }
+    public pure function section_title(course: string, section: string) -> string { return @tr("{0} · Section {1}", course, section); }
+    out property <string> no-requirements: @tr("None specified");
+    out property <string> avoid-times-rule: @tr("Avoid the specified times");
+    public pure function work_part(title: string, part: int) -> string { return @tr("{0} · Meeting {1}", title, part); }
     public pure function work_meeting_counts(periods: int, students-n: int) -> string { return @tr("{0} · {1}", @tr("{n} period" | "{n} periods" % periods), root.students(students-n)); }
     public pure function work_verdict(value: int) -> string {
         return value == 3 ? @tr("Unavailable") : value == 2 ? @tr("External check needed") : value == 1 ? @tr("Preference warning") : @tr("Available");
     }
-    public pure function work_room_facts(kind: int, seats: int) -> string {
-        return @tr("{0} · {1}", kind == 0 ? @tr("Lecture room") : kind == 1 ? @tr("Laboratory") : kind == 2 ? @tr("Seminar room") : @tr("Other room type"),
+    public pure function work_room_type(kind: int) -> string {
+        return kind == 0 ? @tr("Lecture room") : kind == 1 ? @tr("Laboratory") : kind == 2 ? @tr("Seminar room") : @tr("Other room type");
+    }
+    public pure function work_room_facts(kind: string, seats: int) -> string {
+        return @tr("{0} · {1}", kind,
             @tr("{n} available seat" | "{n} available seats" % seats));
     }
     public pure function work_shortage(label: string, needed: string, available: string) -> string {
@@ -268,7 +383,19 @@ export global Labels {
     public pure function catalog-change-line(label: string, before: string, after: string) -> string {
         return @tr("{0} · {1} → {2}", label, before == "" ? @tr("(empty)") : before, after == "" ? @tr("(empty)") : after);
     }
+    public pure function catalog_part_field(part: int, field: int, editing: bool) -> string {
+        let name = field == 0 ? @tr("Instructor codes") : field == 1 ? @tr("Room type") : @tr("Equipment and quantity");
+        return editing ? @tr("Meeting {0} · {1} (blank uses section default)", part, name) : @tr("Meeting {0} · {1}", part, name);
+    }
     public pure function catalog-label(key: string) -> string {
+        if (key == "part_requirements") { return @tr("Weekly meeting requirements"); }
+        if (key == "part") { return @tr("Weekly meeting number"); }
+        if (key == "instructor_code") { return @tr("Instructor code"); }
+        if (key == "group_code") { return @tr("Student group code"); }
+        if (key == "equipment_code") { return @tr("Equipment code"); }
+        if (key == "rule") { return @tr("Scheduling rule"); }
+        if (key == "schedule_term") { return @tr("Term covered by the room schedule"); }
+        if (key == "unscoped_date") { return @tr("Earlier check without a term"); }
         if (key == "course_code") { return @tr("Course code"); }
         if (key == "section") { return @tr("Section"); }
         if (key == "course") { return @tr("Course"); }
@@ -283,7 +410,7 @@ export global Labels {
         if (key == "equipment_needs") { return @tr("Equipment needs (code quantity; …)"); }
         if (key == "code") { return @tr("Code"); }
         if (key == "name") { return @tr("Name"); }
-        if (key == "department") { return @tr("Department"); }
+        if (key == "department") { return @tr("Department / office"); }
         if (key == "year") { return @tr("Year"); }
         if (key == "track") { return @tr("Track"); }
         if (key == "building") { return @tr("Building"); }
@@ -291,7 +418,7 @@ export global Labels {
         if (key == "total_seats") { return @tr("Total seats"); }
         if (key == "available_seats") { return @tr("Available seats"); }
         if (key == "shared") { return @tr("Shared room"); }
-        if (key == "confirmed_date") { return @tr("Schedule checked (YYYY-MM-DD)"); }
+        if (key == "confirmed_date") { return @tr("Schedule checked for this term (YYYY-MM-DD)"); }
         if (key == "source") { return @tr("Source"); }
         if (key == "room_equipment") { return @tr("Equipment (code owned available [from until]; …)"); }
         if (key == "equipment_scope") { return @tr("Equipment scope (per person or per room)"); }
@@ -309,7 +436,7 @@ export global Labels {
         if (key == "class_kind") { return @tr("Class type"); }
         if (key == "equipment_needs" || key == "room_equipment") { return @tr("Equipment"); }
         if (key == "equipment_scope") { return @tr("Equipment scope"); }
-        if (key == "confirmed_date") { return @tr("Schedule checked"); }
+        if (key == "confirmed_date") { return @tr("Schedule checked for this term"); }
         if (key == "start") { return @tr("Start time"); }
         if (key == "end") { return @tr("End time"); }
         return root.catalog-label(key);

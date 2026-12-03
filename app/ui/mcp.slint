@@ -1,0 +1,260 @@
+import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { ActionButton, ButtonVariant, Divider, FormField, SectionHeader, StatusBanner, TermSelector } from "components.slint";
+import { Badge, Panel, Theme, Tone } from "theme.slint";
+
+export enum McpCommand { enable, disconnect, client-kind, copy, test, catalog, validate, submit, review-received, dismiss-received }
+export enum McpConnection { off, waiting, connected, error }
+export enum McpRequestStatus { complete, review-pending, denied, failed }
+
+export struct McpCategory { index: int, label: string, allowed: bool }
+export struct McpRequest { id: string, tool: string, status: McpRequestStatus }
+export struct McpView {
+    can-enable: bool,
+    enabled: bool,
+    connection: McpConnection,
+    catalog-first: [McpCategory],
+    catalog-second: [McpCategory],
+    validate: bool,
+    submit: bool,
+    client-kind: int,
+    client: string,
+    last-time: string,
+    last-id: string,
+    test-state: int,
+    requests: [McpRequest],
+    notice: string,
+    notice-error: bool,
+}
+
+component McpStatusLine inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    HorizontalLayout {
+        spacing: Theme.space-medium;
+        min-height: 30px;
+        Text { text: root.label; color: Theme.text-muted; vertical-alignment: center; }
+        Text {
+            text: root.value == "" ? "—" : root.value;
+            color: Theme.text;
+            font-weight: 600;
+            font-family: root.mono ? Theme.font-mono : Theme.font-family;
+            font-size: root.mono ? Theme.font-small : Theme.font-body;
+            horizontal-stretch: 1;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 0px;
+        }
+    }
+    Divider {}
+}
+
+component McpPermission inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> allowed;
+    in property <bool> editable;
+    callback picked(bool);
+    spacing: Theme.space-medium;
+    min-height: 26px;
+    if root.editable: CheckBox {
+        text: root.label;
+        checked: root.allowed;
+        toggled => { root.picked(self.checked); }
+    }
+    if !root.editable: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 17px;
+            height: 17px;
+            background: root.allowed ? (Theme.high-contrast ? Theme.contrast-selection : Theme.action) : Theme.surface;
+            border-width: 1px;
+            border-color: root.allowed ? Theme.action : Theme.border;
+            border-radius: Theme.radius-sm;
+            if root.allowed: Path {
+                x: 3px;
+                y: 3px;
+                width: 11px;
+                height: 11px;
+                viewbox-width: 11;
+                viewbox-height: 11;
+                stroke: Theme.on-action;
+                stroke-width: 1.8px;
+                commands: "M 1 5 L 4 8 L 10 2";
+            }
+        }
+    }
+    if !root.editable: Text {
+        text: root.label;
+        color: root.allowed ? Theme.text : Theme.text-muted;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        accessible-label: root.label + " · " + (root.allowed ? @tr("Allowed") : @tr("Off"));
+    }
+}
+
+export component McpPane inherits Rectangle {
+    in property <McpView> view;
+    in property <string> department;
+    in property <[string]> term-options;
+    in property <int> term-index;
+    callback action(McpCommand, int);
+    callback term-selected(int);
+    callback change-workspace();
+    callback review();
+
+    private property <bool> ready: root.view.connection == McpConnection.waiting || root.view.connection == McpConnection.connected;
+    private property <bool> compact: root.width < 850px;
+    private property <string> disclosure: @tr("External clients can send provided data to their own models. Changing the workspace or semester closes this connection.");
+    private property <string> state-text: root.view.connection == McpConnection.connected ? @tr("Connected") : root.view.connection == McpConnection.waiting ? @tr("Waiting for a client") : root.view.connection == McpConnection.error ? @tr("Connection error") : @tr("Off");
+
+    scroller := ScrollView {
+        content-width: scroller.visible-width;
+        content-height: layout.preferred-height;
+        layout := HorizontalLayout {
+            width: scroller.visible-width - Theme.scrollbar-gutter;
+            height: self.preferred-height;
+            spacing: Theme.space-md;
+            VerticalLayout {
+                width: (layout.width - Theme.space-md) / 2;
+                spacing: Theme.space-md;
+                Panel {
+                    VerticalLayout {
+                        padding: Theme.panel-padding;
+                        spacing: Theme.space-md;
+                        SectionHeader {
+                            title: @tr("MCP server");
+                            if !root.view.enabled: ActionButton { text: @tr("Enable MCP"); primary: true; enabled: root.view.can-enable; clicked => { root.action(McpCommand.enable, 0); } }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-medium;
+                            Badge { text: root.state-text; tone: root.view.connection == McpConnection.connected ? Tone.success : root.view.connection == McpConnection.error ? Tone.danger : Tone.info; }
+                            Text { text: @tr("Current Windows user only"); font-size: Theme.font-small; color: Theme.text-muted; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                        }
+                        if root.compact: StatusBanner { tone: Tone.warning; message: root.disclosure; }
+                        Divider {}
+                        FormField {
+                            label: @tr("Target workspace");
+                            HorizontalLayout {
+                                spacing: Theme.space-medium;
+                                Text { text: root.department; color: Theme.text; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                                ActionButton { text: @tr("Change workspace"); variant: ButtonVariant.subtle; clicked => { root.change-workspace(); } }
+                            }
+                        }
+                        FormField {
+                            label: @tr("Allowed semester");
+                            TermSelector {
+                                model: root.term-options;
+                                selected-index: root.term-index;
+                                enabled: root.view.can-enable;
+                                accessible-label: @tr("Allowed semester");
+                                selected => { root.term-selected(self.current-index); }
+                            }
+                        }
+                        Divider {}
+                        FormField {
+                            label: @tr("Allowed data and actions");
+                            hint: @tr("Rooms and equipment are shared workspace catalogs.");
+                            HorizontalLayout {
+                                spacing: Theme.space-medium;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    for entry in root.view.catalog-first: McpPermission {
+                                        label: entry.label; allowed: entry.allowed; editable: root.view.can-enable && !root.view.enabled;
+                                        picked => { root.action(McpCommand.catalog, entry.index); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    for entry in root.view.catalog-second: McpPermission {
+                                        label: entry.label; allowed: entry.allowed; editable: root.view.can-enable && !root.view.enabled;
+                                        picked => { root.action(McpCommand.catalog, entry.index); }
+                                    }
+                                    Rectangle { vertical-stretch: 1; }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 2px;
+                            McpPermission { label: @tr("Validate converted input"); allowed: root.view.validate; editable: root.view.can-enable && !root.view.enabled; picked(checked) => { root.action(McpCommand.validate, checked ? 1 : 0); } }
+                            McpPermission { label: @tr("Submit review drafts"); allowed: root.view.submit; editable: root.view.can-enable && !root.view.enabled; picked(checked) => { root.action(McpCommand.submit, checked ? 1 : 0); } }
+                        }
+                        if root.view.enabled: Text { text: @tr("Disconnect to change permissions."); font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                        Text { text: @tr("Finalization requires approval in Auler."); font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                }
+                if !root.compact: StatusBanner { tone: Tone.warning; message: root.disclosure; }
+                Rectangle { vertical-stretch: 1; }
+            }
+            VerticalLayout {
+                width: (layout.width - Theme.space-md) / 2;
+                spacing: Theme.space-md;
+                Panel {
+                    VerticalLayout {
+                        padding: Theme.panel-padding;
+                        spacing: Theme.space-md;
+                        SectionHeader { title: @tr("Connection status"); }
+                        VerticalLayout {
+                            McpStatusLine { label: @tr("Session name (reported)"); value: root.view.client; }
+                            McpStatusLine { label: @tr("Last request time"); value: root.view.last-time; mono: true; }
+                            McpStatusLine { label: @tr("Request ID"); value: root.view.last-id; mono: true; }
+                            McpStatusLine { label: @tr("Connection test"); value: root.view.test-state == 1 ? @tr("Testing…") : root.view.test-state == 2 ? @tr("Passed") : root.view.test-state == 3 ? @tr("Failed") : ""; }
+                        }
+                        ComboBox {
+                            model: ["Claude Code", "Codex"];
+                            current-index: root.view.client-kind;
+                            accessible-label: @tr("Client configuration format");
+                            selected => { root.action(McpCommand.client-kind, self.current-index); }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-medium;
+                            ActionButton { text: @tr("Copy settings"); enabled: root.ready; clicked => { root.action(McpCommand.copy, 0); } }
+                            ActionButton { text: @tr("Test connection"); enabled: root.ready && root.view.test-state != 1; clicked => { root.action(McpCommand.test, 0); } }
+                            Rectangle { horizontal-stretch: 1; }
+                            ActionButton { text: @tr("Disconnect"); variant: ButtonVariant.danger; enabled: root.view.enabled; clicked => { root.action(McpCommand.disconnect, 0); } }
+                        }
+                        if root.view.notice != "": StatusBanner { message: root.view.notice; tone: root.view.notice-error ? Tone.danger : Tone.info; }
+                    }
+                }
+                Panel {
+                    VerticalLayout {
+                        padding: Theme.panel-padding;
+                        spacing: Theme.space-md;
+                        SectionHeader { title: @tr("Recent requests"); }
+                        if root.view.requests.length == 0: Text { text: @tr("No requests in this connection yet."); color: Theme.text-muted; wrap: word-wrap; }
+                        for entry in root.view.requests: VerticalLayout {
+                            request-row := HorizontalLayout {
+                                private property <string> status-label: entry.status == McpRequestStatus.review-pending ? @tr("Pending review") : entry.status == McpRequestStatus.denied ? @tr("Denied") : entry.status == McpRequestStatus.failed ? @tr("Failed") : @tr("Complete");
+                                spacing: Theme.space-medium;
+                                min-height: Theme.control-height;
+                                accessible-role: list-item;
+                                accessible-label: entry.id + " · " + entry.tool + " · " + self.status-label;
+                                Text { text: entry.id; font-family: Theme.font-mono; font-size: Theme.font-small; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; vertical-alignment: center; }
+                                Text { text: entry.tool; font-family: Theme.font-mono; font-size: Theme.font-small; color: Theme.text-muted; horizontal-stretch: 1; min-width: 0px; overflow: elide; vertical-alignment: center; }
+                                HorizontalLayout {
+                                    width: 116px;
+                                    alignment: end;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Badge {
+                                            text: request-row.status-label;
+                                            tone: entry.status == McpRequestStatus.review-pending ? Tone.warning : entry.status == McpRequestStatus.denied || entry.status == McpRequestStatus.failed ? Tone.danger : Tone.success;
+                                        }
+                                    }
+                                }
+                            }
+                            Divider {}
+                        }
+                        HorizontalLayout {
+                            ActionButton { text: @tr("Open review inbox"); enabled: root.view.can-enable; clicked => { root.review(); } }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}

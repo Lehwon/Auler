@@ -146,6 +146,38 @@ fn every_ui_string_has_a_korean_translation() {
 }
 
 #[test]
+fn assistant_workflow_uses_visible_controls_and_their_korean_labels() {
+    let instructions = include_str!("../src/chatgpt/conversation-prompt.md");
+    let catalog = include_str!("../../i18n/ko/LC_MESSAGES/auler.po").replace("\r\n", "\n");
+    let ui_labels: BTreeSet<_> = slint_sources()
+        .into_iter()
+        .flat_map(|(_, source)| tr_msgids(&source))
+        .map(|(singular, _)| singular)
+        .collect();
+    let mut referenced = BTreeSet::new();
+    for (english, korean) in instructions
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter_map(|label| label.split_once(" | "))
+    {
+        assert!(ui_labels.contains(english), "Missing UI control: {english}");
+        let entry = format!("msgid \"{english}\"\nmsgstr \"{korean}\"");
+        assert!(
+            catalog.contains(&entry),
+            "Incorrect Korean label: {english}"
+        );
+        referenced.insert(english);
+    }
+    for required in ["Validate & finalize", "Finalize timetable", "Save file"] {
+        assert!(
+            referenced.contains(required),
+            "Missing workflow step: {required}"
+        );
+    }
+}
+
+#[test]
 fn slint_files_have_no_hardcoded_korean() {
     let mut offenders = Vec::new();
     for (file, src) in slint_sources() {

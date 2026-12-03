@@ -1,7 +1,8 @@
 import { CheckBox, ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
 import { Theme, Tone, Panel, Icon, Icons } from "theme.slint";
-import { PageHeader, ActionButton, StatusBanner } from "components.slint";
+import { PageHeader, ActionButton, ButtonVariant, Divider, FormField, SectionHeader, StatusBanner } from "components.slint";
 import { Labels } from "labels.slint";
+import { ChatSignIn } from "chatgpt.slint";
 
 export struct SetupFields {
     department: string,
@@ -20,36 +21,56 @@ component WorkspaceAction inherits Panel {
     in property <string> description;
     in property <string> action;
     in property <bool> primary;
+    in property <bool> secondary-tier;
     in property <bool> enabled: true;
     callback selected();
-    min-height: 72px;
+    min-height: root.secondary-tier ? 60px : 76px;
     vertical-stretch: 0;
+    background: root.secondary-tier ? Theme.surface-subtle : Theme.surface;
+    border-color: root.secondary-tier ? Theme.border-subtle : Theme.border;
 
     HorizontalLayout {
-        padding: Theme.space-large;
-        spacing: Theme.space-large;
+        padding: root.secondary-tier ? Theme.panel-padding-compact : Theme.panel-padding;
+        spacing: root.secondary-tier ? Theme.space-md : Theme.space-large;
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 40px;
-                height: 40px;
+                width: root.secondary-tier ? 34px : 40px;
+                height: root.secondary-tier ? 34px : 40px;
                 border-radius: Theme.radius;
-                background: Theme.action-soft;
-                Icon { text: root.icon; color: Theme.action; }
+                background: root.secondary-tier ? Theme.neutral-soft : Theme.action-soft;
+                border-width: Theme.high-contrast ? 1px : 0px;
+                border-color: Theme.border;
+                Icon {
+                    text: root.icon;
+                    font-size: root.secondary-tier ? 14px : 16px;
+                    color: root.secondary-tier ? Theme.text-muted : Theme.action;
+                }
             }
         }
         VerticalLayout {
             alignment: center;
-            spacing: Theme.space-small;
+            spacing: 2px;
             horizontal-stretch: 1;
-            Text { text: root.title; font-weight: 700; font-size: 15px; color: Theme.text; }
-            Text { text: root.description; color: Theme.text-muted; wrap: word-wrap; }
+            Text {
+                text: root.title;
+                font-weight: root.secondary-tier ? 600 : 700;
+                font-size: root.secondary-tier ? Theme.font-subheading : Theme.font-section;
+                color: Theme.text;
+            }
+            Text {
+                text: root.description;
+                font-size: Theme.font-small;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
         }
         VerticalLayout {
             alignment: center;
             ActionButton {
                 text: root.action;
                 primary: root.primary;
+                variant: root.secondary-tier ? ButtonVariant.subtle : ButtonVariant.secondary;
                 enabled: root.enabled;
                 accessible-label: root.title;
                 clicked => { root.selected(); }
@@ -69,6 +90,8 @@ export component WorkspaceStart inherits Rectangle {
     callback open-example();
     callback restore-backup();
     callback return-to-workspace();
+    callback mcp-settings();
+    callback chatgpt-settings();
 
     accessible-role: main;
     sw := ScrollView {
@@ -86,6 +109,7 @@ export component WorkspaceStart inherits Rectangle {
                 subtitle: @tr("Choose a workspace for your department.");
                 if root.can-return: ActionButton {
                     text: @tr("Back to workspace");
+                    variant: ButtonVariant.subtle;
                     enabled: !root.busy;
                     clicked => { root.return-to-workspace(); }
                 }
@@ -93,10 +117,10 @@ export component WorkspaceStart inherits Rectangle {
             if root.error-message != "": StatusBanner { message: root.error-message; tone: Tone.danger; }
             if root.saved-path != "": StatusBanner { message: @tr("Verified copy saved to {0}", root.saved-path); tone: Tone.success; }
             HorizontalLayout {
-                spacing: 24px;
+                spacing: Theme.space-xl;
                 VerticalLayout {
                     horizontal-stretch: 2;
-                    spacing: Theme.space-medium;
+                    spacing: Theme.space-md;
                     WorkspaceAction {
                         icon: Icons.add;
                         title: @tr("New workspace");
@@ -114,11 +138,17 @@ export component WorkspaceStart inherits Rectangle {
                         enabled: !root.busy;
                         selected => { root.open-workspace(); }
                     }
+                    VerticalLayout {
+                        padding-top: Theme.space-small;
+                        padding-bottom: Theme.space-small;
+                        Divider {}
+                    }
                     WorkspaceAction {
                         icon: Icons.timetable;
                         title: @tr("Open sample department");
                         description: @tr("Try Auler with fictional courses, people and rooms.");
                         action: @tr("Open sample");
+                        secondary-tier: true;
                         enabled: !root.busy;
                         selected => { root.open-example(); }
                     }
@@ -127,28 +157,44 @@ export component WorkspaceStart inherits Rectangle {
                         title: @tr("Restore backup");
                         description: @tr("Restore to a new workspace file.");
                         action: @tr("Restore");
+                        secondary-tier: true;
                         enabled: !root.busy;
                         selected => { root.restore-backup(); }
                     }
                 }
                 if !root.offline-selected: VerticalLayout {
-                    width: clamp(sw.visible-width * 0.28, 256px, 340px);
+                    width: clamp(sw.visible-width * 0.27, 248px, 320px);
                     alignment: start;
                     Panel {
+                        background: Theme.surface-subtle;
+                        border-color: Theme.border-subtle;
                         VerticalLayout {
-                            padding: Theme.space-large;
-                            spacing: Theme.space-medium;
-                            Text { text: @tr("AI connections (optional)"); font-size: 16px; font-weight: 700; color: Theme.text; }
-                            Text {
-                                text: @tr("You can prepare and schedule a term offline.");
-                                color: Theme.text-muted;
-                                wrap: word-wrap;
+                            padding: Theme.panel-padding;
+                            spacing: Theme.space-md;
+                            SectionHeader {
+                                title: @tr("AI connections (optional)");
+                                subtitle: @tr("You can prepare and schedule a term offline.");
                             }
-                            ActionButton { text: @tr("Continue with ChatGPT"); enabled: false; }
-                            ActionButton { text: @tr("MCP settings"); enabled: false; }
-                            Text { text: @tr("Connections are unavailable in this build."); color: Theme.text-muted; wrap: word-wrap; }
+                            ChatSignIn { enabled: !root.busy; clicked => { root.chatgpt-settings(); } }
+                            Divider {}
+                            VerticalLayout {
+                                spacing: Theme.space-small;
+                                ActionButton {
+                                    text: @tr("MCP settings");
+                                    variant: root.can-return ? ButtonVariant.secondary : ButtonVariant.subtle;
+                                    enabled: root.can-return && !root.busy;
+                                    clicked => { root.mcp-settings(); }
+                                }
+                                if !root.can-return: Text {
+                                    text: @tr("Open a workspace to set up MCP.");
+                                    font-size: Theme.font-small;
+                                    color: Theme.text-subtle;
+                                    wrap: word-wrap;
+                                }
+                            }
                             ActionButton {
                                 text: @tr("Start without AI");
+                                variant: ButtonVariant.subtle;
                                 clicked => { root.offline-selected = true; }
                             }
                         }
@@ -178,7 +224,7 @@ export component WorkspaceSetup inherits Rectangle {
             width: min(sw.visible-width - 48px, 660px);
             height: self.preferred-height;
             x: (sw.visible-width - self.width) / 2;
-            y: 24px;
+            y: Theme.space-xl;
             spacing: Theme.space-large;
             PageHeader {
                 title: root.mode == 2 ? @tr("Copy previous term") : root.mode == 1 ? @tr("Create a term") : @tr("New workspace");
@@ -187,19 +233,25 @@ export component WorkspaceSetup inherits Rectangle {
             if root.error-message != "": StatusBanner { message: root.error-message; tone: Tone.danger; }
             Panel {
                 VerticalLayout {
-                    padding: Theme.space-large;
-                    spacing: Theme.space-medium;
-                    Text { text: @tr("Department"); color: Theme.text; font-weight: 600; }
-                    name := LineEdit {
-                        text: root.department;
-                        read-only: root.mode != 0;
-                        accessible-label: @tr("Department");
+                    padding: Theme.panel-padding;
+                    spacing: Theme.space-md;
+                    SectionHeader {
+                        title: @tr("Term setup");
+                        show-divider: true;
+                    }
+                    FormField {
+                        label: @tr("Department");
+                        name := LineEdit {
+                            text: root.department;
+                            read-only: root.mode != 0;
+                            accessible-label: @tr("Department");
+                        }
                     }
                     HorizontalLayout {
                         spacing: Theme.space-large;
-                        VerticalLayout {
-                            spacing: Theme.space-small;
-                            Text { text: @tr("Academic year"); color: Theme.text; font-weight: 600; }
+                        FormField {
+                            horizontal-stretch: 1;
+                            label: @tr("Academic year");
                             year := SpinBox {
                                 minimum: 1900;
                                 maximum: 9999;
@@ -207,9 +259,9 @@ export component WorkspaceSetup inherits Rectangle {
                                 accessible-label: @tr("Academic year");
                             }
                         }
-                        VerticalLayout {
-                            spacing: Theme.space-small;
-                            Text { text: @tr("Academic term"); color: Theme.text; font-weight: 600; }
+                        FormField {
+                            horizontal-stretch: 1;
+                            label: @tr("Academic term");
                             season := ComboBox {
                                 model: Labels.seasons;
                                 current-index: root.initial-season;
@@ -220,36 +272,40 @@ export component WorkspaceSetup inherits Rectangle {
                     if root.mode == 2: StatusBanner {
                         message: @tr("Review the copied sections and add conditions for the new term. Placements and conditions start empty.");
                     }
-                    if root.mode != 2: Text { text: @tr("Teaching days"); color: Theme.text; font-weight: 600; }
-                    if root.mode != 2: HorizontalLayout {
-                        spacing: Theme.space-small;
-                        for weight[i] in [1, 2, 4, 8, 16, 32, 64]: CheckBox {
-                            text: Labels.weekday(i);
-                            checked: i < 5;
-                            toggled => { root.days += self.checked ? weight : -weight; }
+                    if root.mode != 2: VerticalLayout {
+                        padding-top: Theme.space-small;
+                        SectionHeader {
+                            title: @tr("Daily period grid");
+                            show-divider: true;
                         }
                     }
-                    if root.mode != 2: Text {
-                        text: @tr("Daily period grid");
-                        color: Theme.text;
-                        font-weight: 600;
+                    if root.mode != 2: FormField {
+                        label: @tr("Teaching days");
+                        HorizontalLayout {
+                            spacing: Theme.space-small;
+                            for weight[i] in [1, 2, 4, 8, 16, 32, 64]: CheckBox {
+                                text: Labels.weekday(i);
+                                checked: i < 5;
+                                toggled => { root.days += self.checked ? weight : -weight; }
+                            }
+                        }
                     }
                     period-fields := HorizontalLayout {
                         visible: root.mode != 2;
                         height: root.mode == 2 ? 0px : period-fields.preferred-height;
-                        spacing: Theme.space-medium;
-                        VerticalLayout {
-                            spacing: Theme.space-small;
-                            Text { text: @tr("First start"); color: Theme.text-muted; }
+                        spacing: Theme.space-md;
+                        FormField {
+                            horizontal-stretch: 1;
+                            label: @tr("First start");
                             first := LineEdit {
                                 text: "09:00";
                                 enabled: root.mode != 2;
                                 accessible-label: @tr("First start");
                             }
                         }
-                        VerticalLayout {
-                            spacing: Theme.space-small;
-                            Text { text: @tr("Periods"); color: Theme.text-muted; }
+                        FormField {
+                            horizontal-stretch: 1;
+                            label: @tr("Periods");
                             periods := SpinBox {
                                 minimum: 1;
                                 maximum: 32;
@@ -258,9 +314,9 @@ export component WorkspaceSetup inherits Rectangle {
                                 accessible-label: @tr("Periods");
                             }
                         }
-                        VerticalLayout {
-                            spacing: Theme.space-small;
-                            Text { text: @tr("Minutes per period"); color: Theme.text-muted; }
+                        FormField {
+                            horizontal-stretch: 1;
+                            label: @tr("Minutes per period");
                             minutes := SpinBox {
                                 minimum: 1;
                                 maximum: 240;
@@ -269,9 +325,9 @@ export component WorkspaceSetup inherits Rectangle {
                                 accessible-label: @tr("Minutes per period");
                             }
                         }
-                        VerticalLayout {
-                            spacing: Theme.space-small;
-                            Text { text: @tr("Minutes between"); color: Theme.text-muted; }
+                        FormField {
+                            horizontal-stretch: 1;
+                            label: @tr("Minutes between");
                             gap := SpinBox {
                                 minimum: 0;
                                 maximum: 240;
@@ -286,9 +342,9 @@ export component WorkspaceSetup inherits Rectangle {
             HorizontalLayout {
                 alignment: end;
                 spacing: Theme.space-medium;
-                ActionButton { text: @tr("Cancel"); clicked => { root.cancelled(); } }
+                ActionButton { text: @tr("Cancel"); variant: ButtonVariant.subtle; clicked => { root.cancelled(); } }
                 ActionButton {
-                    text: root.mode == 0 ? @tr("Choose save location") : root.mode == 2 ? @tr("Copy term") : @tr("Create");
+                    text: root.mode == 0 ? @tr("Create workspace file…") : root.mode == 2 ? @tr("Copy term") : @tr("Create");
                     primary: true;
                     clicked => {
                         root.submitted({
@@ -297,6 +353,13 @@ export component WorkspaceSetup inherits Rectangle {
                         });
                     }
                 }
+            }
+            if root.mode == 0: Text {
+                text: @tr("Choose a folder and a name for the new .auler workspace file.");
+                font-size: Theme.font-small;
+                wrap: word-wrap;
+                horizontal-alignment: right;
+                color: Theme.text-muted;
             }
         }
     }

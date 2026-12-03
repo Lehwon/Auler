@@ -37,6 +37,13 @@ pub(crate) struct Workbench {
     timer: Timer,
 }
 
+#[cfg(windows)]
+impl Workbench {
+    pub(crate) fn selected_meeting(&self) -> Option<MeetingRef> {
+        self.selected
+    }
+}
+
 struct DraftMove {
     placement: Placement,
     assessment: Evaluation,
@@ -709,7 +716,7 @@ fn matches(data: &TermData, meeting: MeetingRef, filter: Filter, query: &str) ->
             data.group(link.group)
                 .is_some_and(|group| group.grade == Some(grade))
         }),
-        Filter::Instructor(id) => section.instructors.contains(&id),
+        Filter::Instructor(id) => section.requirements(meeting.part).instructors.contains(&id),
         Filter::Room(id) => {
             placed(data, meeting).is_none_or(|p| p.room.is_none() || p.room == Some(id))
         }
@@ -721,24 +728,29 @@ fn matches(data: &TermData, meeting: MeetingRef, filter: Filter, query: &str) ->
                     || course.code.as_str().to_lowercase().contains(query)
             })
             || section.code.as_str().to_lowercase().contains(query)
-            || section.instructors.iter().any(|&id| {
-                data.instructor(id)
-                    .is_some_and(|person| person.name.to_lowercase().contains(query))
-            }))
+            || section
+                .requirements(meeting.part)
+                .instructors
+                .iter()
+                .any(|&id| {
+                    data.instructor(id)
+                        .is_some_and(|person| person.name.to_lowercase().contains(query))
+                }))
 }
 
 fn text_match(query: &str) -> String {
     query.trim().to_lowercase()
 }
 
-fn title(data: &TermData, labels: &Labels, meeting: MeetingRef) -> SharedString {
+pub(crate) fn title(data: &TermData, labels: &Labels, meeting: MeetingRef) -> SharedString {
     let Some(section) = data.section(meeting.section) else {
         return "".into();
     };
     let Some(course) = data.course(section.course) else {
         return "".into();
     };
-    let title: SharedString = format!("{} · {}", course.name, section.code).into();
+    let title =
+        labels.invoke_section_title(course.name.as_str().into(), section.code.to_string().into());
     if section.split.len() > 1 {
         labels.invoke_work_part(title, i32::from(meeting.part) + 1)
     } else {
@@ -746,8 +758,9 @@ fn title(data: &TermData, labels: &Labels, meeting: MeetingRef) -> SharedString 
     }
 }
 
-fn people(data: &TermData, section: &Section) -> String {
+fn people(data: &TermData, section: &Section, part: u8) -> String {
     section
+        .requirements(part)
         .instructors
         .iter()
         .filter_map(|&id| data.instructor(id).map(|person| person.name.as_str()))
@@ -780,7 +793,7 @@ fn when(data: &TermData, labels: &Labels, placement: &Placement) -> SharedString
     format!("{period} · {}–{}", first.start, last_period.end).into()
 }
 
-fn location(data: &TermData, labels: &Labels, placement: &Placement) -> SharedString {
+pub(crate) fn location(data: &TermData, labels: &Labels, placement: &Placement) -> SharedString {
     let time = when(data, labels, placement);
     let room = placement.room.and_then(|id| data.room(id)).map_or_else(
         || labels.get_work_choose_room().to_string(),
@@ -789,7 +802,11 @@ fn location(data: &TermData, labels: &Labels, placement: &Placement) -> SharedSt
     format!("{time} · {room}").into()
 }
 
-fn findings(data: &TermData, labels: &Labels, evaluation: &Evaluation) -> Vec<SharedString> {
+pub(crate) fn findings(
+    data: &TermData,
+    labels: &Labels,
+    evaluation: &Evaluation,
+) -> Vec<SharedString> {
     use auler_engine::Reason;
     let mut ordered: Vec<_> = evaluation.findings.iter().collect();
     ordered.sort_by_key(|finding| match finding.level {
@@ -835,7 +852,7 @@ fn card(data: &TermData, labels: &Labels, placement: &Placement) -> Option<CardD
     let section = data.section(placement.meeting.section)?;
     let room = placement.room.and_then(|id| data.room(id));
     let details = [
-        people(data, section),
+        people(data, section, placement.meeting.part),
         room.map_or_else(
             || labels.get_work_choose_room().to_string(),
             |r| r.key.to_string(),
@@ -947,7 +964,7 @@ pub(crate) fn render(ui: &AppWindow, session: &mut Session) {
             detail: location(data, &labels, placement),
             note: data
                 .section(meeting.section)
-                .map(|section| people(data, section).into())
+                .map(|section| people(data, section, meeting.part).into())
                 .unwrap_or_default(),
             locked: card.locked,
             tone: verdict(&check),
@@ -1053,7 +1070,7 @@ fn pending_item(
 ) -> Option<WorkItem> {
     let section = data.section(meeting.section)?;
     let course = data.course(section.course)?;
-    let requirements = requirements(data, section);
+    let requirements = requirements(data, labels, section, meeting.part);
     let counts = labels.invoke_work_meeting_counts(
         i32::from(data.meeting_span(meeting)?),
         section.enrollment.count.min(i32::MAX as u32) as i32,
@@ -1080,6 +1097,7 @@ fn pending_item(
 }
 
 fn display_selected(data: &TermData, labels: &Labels, view: &mut WorkView, meeting: MeetingRef) {
+    view.meeting_key = format!("{}-{}-{}", data.setup.key, meeting.section.0, meeting.part).into();
     view.title = title(data, labels, meeting);
     let Some(section) = data.section(meeting.section) else {
         return;
@@ -1093,11 +1111,7 @@ fn display_selected(data: &TermData, labels: &Labels, view: &mut WorkView, meeti
         .map_or(metrics.clone(), |course| {
             format!("{} · {metrics}", course.code).into()
         });
-    let equipment = requirements(data, section);
-    if !equipment.is_empty() {
-        view.requirements =
-            labels.invoke_constraint_detail(labels.get_work_equipment_required(), equipment.into());
-    }
+    view.requirements = requirements(data, labels, section, meeting.part).into();
     let groups = section
         .groups
         .iter()
@@ -1105,7 +1119,7 @@ fn display_selected(data: &TermData, labels: &Labels, view: &mut WorkView, meeti
         .map(|group| group.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    let info = [people(data, section), groups];
+    let info = [people(data, section, meeting.part), groups];
     view.detail = info
         .iter()
         .filter(|field| !field.is_empty())
@@ -1317,8 +1331,20 @@ fn error_text(labels: &Labels, error: &WorkError) -> SharedString {
     }
 }
 
-fn requirements(data: &TermData, section: &Section) -> String {
-    section
+fn requirements(data: &TermData, labels: &Labels, section: &Section, part: u8) -> String {
+    let required = section.requirements(part);
+    let mut details = Vec::new();
+    if let Some(kind) = required.room_kind {
+        details.push(
+            labels
+                .invoke_constraint_detail(
+                    labels.invoke_catalog_detail_label("room_kind".into()),
+                    room_type(labels, kind),
+                )
+                .to_string(),
+        );
+    }
+    let equipment = required
         .equipment
         .iter()
         .filter_map(|need| {
@@ -1326,17 +1352,31 @@ fn requirements(data: &TermData, section: &Section) -> String {
             Some(format!("{} × {}", equipment.name, need.quantity))
         })
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(", ");
+    if !equipment.is_empty() {
+        details.push(
+            labels
+                .invoke_constraint_detail(labels.get_work_equipment_required(), equipment.into())
+                .to_string(),
+        );
+    }
+    details.join(" · ")
 }
 
-fn room_facts(labels: &Labels, room: &Room) -> SharedString {
-    let kind = match room.kind {
+fn room_type(labels: &Labels, kind: RoomKind) -> SharedString {
+    labels.invoke_work_room_type(match kind {
         RoomKind::Lecture => 0,
         RoomKind::Lab => 1,
         RoomKind::Seminar => 2,
         RoomKind::Other => 3,
-    };
-    labels.invoke_work_room_facts(kind, room.available_seats.min(i32::MAX as u32) as i32)
+    })
+}
+
+fn room_facts(labels: &Labels, room: &Room) -> SharedString {
+    labels.invoke_work_room_facts(
+        room_type(labels, room.kind),
+        room.available_seats.min(i32::MAX as u32) as i32,
+    )
 }
 
 fn model<T: Clone + 'static>(items: impl IntoIterator<Item = T>) -> ModelRc<T> {

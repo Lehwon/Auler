@@ -1,0 +1,246 @@
+import { CheckBox, ListView, ScrollView, TextEdit } from "std-widgets.slint";
+import { ChatCommand } from "chatgpt.slint";
+import { ActionButton, ButtonVariant, Divider, FormField, PageHeader, SectionHeader, StatusBanner, TermSelector } from "components.slint";
+import { Labels } from "labels.slint";
+import { Panel, Theme, Tone } from "theme.slint";
+
+export enum AiTaskKind { memo, explain, alternatives, notice, handover }
+export enum AiTaskCommand { cancel, connect, target, confirm-version, course-name, instructors, room, include-conditions, language, send, copy, save, open-draft }
+export struct AiPreviewRow { label: string, value: string }
+export struct AiTaskView {
+    active: bool,
+    historical: bool,
+    kind: AiTaskKind,
+    title: string,
+    source: string,
+    summary: string,
+    targets: [string],
+    target: int,
+    memo: string,
+    locked: bool,
+    candidates: int,
+    details: [string],
+    source-rows: string,
+    confirmed-version: bool,
+    language: int,
+    course-name: bool,
+    instructors: bool,
+    room: bool,
+    conditions-count: int,
+    send-conditions: bool,
+    payload: string,
+    preview: [AiPreviewRow],
+    pending: bool,
+    can-send: bool,
+    connected: bool,
+    checking-connection: bool,
+    activity: string,
+    cancelling: bool,
+    cancelled: bool,
+    check-models: bool,
+    usage-limited: bool,
+    model-name: string,
+    notice: string,
+    notice-is-success: bool,
+    completed: bool,
+    draft-ready: bool,
+    editable-result: bool,
+    text: string,
+    sources: [string],
+}
+
+export component AiTaskPage inherits VerticalLayout {
+    in property <AiTaskView> view;
+    in property <string> term;
+    in property <string> connection-notice;
+    callback action(AiTaskCommand, int);
+    callback edit-text(string);
+    callback chatgpt-action(ChatCommand, int);
+    property <bool> input-enabled: !root.view.pending && !root.view.completed;
+    property <bool> published: root.view.kind == AiTaskKind.notice || root.view.kind == AiTaskKind.handover;
+    property <bool> show-json;
+
+    padding: Theme.page-padding;
+    spacing: Theme.space-md;
+    PageHeader {
+        title: root.view.title;
+        subtitle: root.term + (root.view.summary == "" ? "" : " · " + root.view.summary);
+        ActionButton {
+            text: root.view.pending ? Labels.chat-cancel-request : root.view.completed ? @tr("Close") : @tr("Cancel");
+            variant: ButtonVariant.subtle;
+            enabled: !root.view.cancelling;
+            clicked => { root.action(AiTaskCommand.cancel, 0); }
+        }
+    }
+    if !root.view.completed: StatusBanner { message: @tr("Review the data to send. ChatGPT uses it to prepare a draft for your review."); }
+    if root.view.notice != "": StatusBanner { message: root.view.notice; tone: root.view.notice-is-success ? Tone.success : Tone.warning; }
+    if !root.view.pending && !root.view.completed && root.view.notice == "" && root.connection-notice != "": StatusBanner { message: root.connection-notice; tone: Tone.warning; }
+    if !root.view.active: Rectangle { vertical-stretch: 1; }
+    if root.view.active: HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: Theme.space-md;
+        Panel {
+            preferred-width: 320px;
+            min-width: 274px;
+            horizontal-stretch: 0;
+            VerticalLayout {
+                padding: Theme.panel-padding-compact;
+                spacing: Theme.space-md;
+                SectionHeader {
+                    title: @tr("Selected source");
+                    show-divider: true;
+                }
+                if root.view.source != "": Text { text: root.view.source; color: Theme.text-muted; font-size: Theme.font-small; wrap: word-wrap; }
+                if root.view.kind == AiTaskKind.memo && !root.view.historical: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: Theme.space-md;
+                    FormField {
+                        label: @tr("Instructor");
+                        TermSelector {
+                            model: root.view.targets; selected-index: root.view.target; enabled: root.input-enabled;
+                            accessible-label: @tr("Instructor"); selected => { root.action(AiTaskCommand.target, self.current-index); }
+                        }
+                    }
+                    FormField {
+                        vertical-stretch: 1;
+                        label: @tr("Instructor request memo");
+                        hint: @tr("Remove any personal details from the memo before sharing it. The selected instructor uses an alias.");
+                        TextEdit {
+                            text: root.view.memo; read-only: !root.input-enabled; wrap: word-wrap; vertical-stretch: 1; min-height: 100px;
+                            accessible-label: @tr("Instructor request memo"); edited(value) => { root.edit-text(value); }
+                        }
+                    }
+                }
+                if !root.view.historical && (root.view.kind == AiTaskKind.explain || root.view.kind == AiTaskKind.alternatives): VerticalLayout {
+                    spacing: Theme.space-medium;
+                    if root.view.locked: StatusBanner { message: @tr("This placement is locked. Its position is kept."); }
+                    if root.view.kind == AiTaskKind.alternatives: Text {
+                        text: Labels.ai_local_alternatives(root.view.candidates); color: Theme.text-muted; font-size: Theme.font-small; wrap: word-wrap;
+                    }
+                }
+                if root.published && !root.view.historical: pub-scroll := ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: pub-form.preferred-height;
+                    pub-form := VerticalLayout {
+                        width: pub-scroll.visible-width - Theme.scrollbar-gutter;
+                        height: self.preferred-height;
+                        spacing: Theme.space-medium;
+                        Rectangle {
+                            border-radius: Theme.radius;
+                            background: root.view.confirmed-version ? Theme.action-soft : Theme.warning-soft;
+                            border-width: 1px;
+                            border-color: Theme.high-contrast ? Theme.border : root.view.confirmed-version ? Theme.action-border : Theme.warning-border;
+                            HorizontalLayout {
+                                padding-left: Theme.space-md;
+                                padding-right: Theme.space-md;
+                                padding-top: Theme.space-small;
+                                padding-bottom: Theme.space-small;
+                                CheckBox { text: @tr("Use this final version"); checked: root.view.confirmed-version; enabled: root.input-enabled; toggled => { root.action(AiTaskCommand.confirm-version, self.checked ? 1 : 0); } }
+                            }
+                        }
+                        FormField {
+                            label: @tr("Output language");
+                            TermSelector {
+                                model: [@tr("Korean"), @tr("English")]; selected-index: root.view.language; enabled: root.input-enabled;
+                                accessible-label: @tr("Output language"); selected => { root.action(AiTaskCommand.language, self.current-index); }
+                            }
+                        }
+                        Divider {}
+                        FormField {
+                            label: @tr("Included fields");
+                            CheckBox { text: @tr("Course name"); checked: root.view.course-name; enabled: root.input-enabled; toggled => { root.action(AiTaskCommand.course-name, self.checked ? 1 : 0); } }
+                            CheckBox { text: @tr("Instructor"); checked: root.view.instructors; enabled: root.input-enabled; toggled => { root.action(AiTaskCommand.instructors, self.checked ? 1 : 0); } }
+                            CheckBox { text: @tr("Room"); checked: root.view.room; enabled: root.input-enabled; toggled => { root.action(AiTaskCommand.room, self.checked ? 1 : 0); } }
+                            if root.view.conditions-count > 0: CheckBox { text: Labels.ai_conditions_count(root.view.conditions-count); checked: root.view.send-conditions; enabled: root.input-enabled; toggled => { root.action(AiTaskCommand.include-conditions, self.checked ? 1 : 0); } }
+                        }
+                        if root.view.source-rows != "": Text { text: root.view.source-rows; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                }
+                if root.view.details.length > 0: Divider {}
+                if root.view.details.length > 0: details := ListView {
+                    min-height: 80px; vertical-stretch: 1; accessible-label: @tr("Local timetable checks");
+                    for item in root.view.details: Text { width: details.visible-width - Theme.scrollbar-gutter; text: item; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                if root.view.kind != AiTaskKind.memo && !(root.published && !root.view.historical) && root.view.details.length == 0: Rectangle { vertical-stretch: 1; }
+            }
+        }
+        Panel {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: Theme.panel-padding-compact;
+                spacing: Theme.space-medium;
+                SectionHeader {
+                    title: root.view.completed ? (root.view.draft-ready ? @tr("Review draft") : @tr("ChatGPT response")) : @tr("Data to send");
+                    show-divider: true;
+                    if !root.view.completed && root.view.payload != "": ActionButton {
+                        text: root.show-json ? @tr("Summary view") : @tr("View JSON");
+                        variant: ButtonVariant.subtle;
+                        clicked => { root.show-json = !root.show-json; }
+                    }
+                }
+                if root.view.draft-ready: StatusBanner { message: @tr("The draft is saved in the review inbox. Check the suggestions before applying them."); tone: Tone.success; }
+                if !root.view.completed && root.view.payload == "": Rectangle { vertical-stretch: 1; }
+                if !root.view.completed && root.view.payload != "" && root.show-json: TextEdit {
+                    text: root.view.payload;
+                    read-only: true;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.font-small;
+                    wrap: char-wrap;
+                    vertical-stretch: 1;
+                    accessible-label: @tr("Data to send");
+                }
+                if !root.view.completed && root.view.payload != "" && !root.show-json: preview := ListView {
+                    vertical-stretch: 1; accessible-label: @tr("Data to send");
+                    for item in root.view.preview: VerticalLayout {
+                        width: preview.visible-width - Theme.scrollbar-gutter;
+                        padding-top: Theme.space-medium;
+                        padding-bottom: Theme.space-medium;
+                        spacing: Theme.space-small;
+                        accessible-role: list-item; accessible-label: item.label + " · " + item.value;
+                        Text { text: item.label; color: Theme.text; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+                        Text { text: item.value; color: Theme.text-muted; font-size: Theme.font-small; wrap: char-wrap; accessible-role: none; }
+                        Divider {}
+                    }
+                }
+                if root.view.completed && (root.view.text != "" || root.view.editable-result): TextEdit {
+                    text: root.view.text; read-only: !root.view.editable-result; wrap: word-wrap; vertical-stretch: 2; min-height: 92px;
+                    accessible-label: @tr("ChatGPT response"); edited(value) => { root.edit-text(value); }
+                }
+                if root.view.sources.length > 0: Divider {}
+                if root.view.sources.length > 0: Text { text: @tr("Source rows in the selected final version"); color: Theme.text; font-size: Theme.font-subheading; font-weight: 600; wrap: word-wrap; }
+                if root.view.sources.length > 0: sources := ListView {
+                    min-height: 72px; vertical-stretch: 1; accessible-label: @tr("Source rows in the selected final version");
+                    for item in root.view.sources: Text { width: sources.visible-width - Theme.scrollbar-gutter; text: item; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                if root.view.completed && root.view.text == "" && !root.view.editable-result: Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-medium;
+        if root.view.pending || root.view.cancelled || root.view.checking-connection: StatusBanner {
+            message: root.view.pending ? (root.view.activity == "" ? Labels.chat-request-waiting : root.view.activity)
+                : root.view.checking-connection ? root.view.activity : Labels.chat-request-cancelled;
+            horizontal-stretch: 1;
+        }
+        if root.view.active && root.view.connected && !root.view.completed: Text {
+            text: @tr("Using ChatGPT plan") + " · " + root.view.model-name;
+            font-size: Theme.font-small;
+            color: Theme.text-muted; vertical-alignment: center; min-width: 0px; horizontal-stretch: 1; overflow: elide;
+        }
+        if root.view.active && !root.view.completed && !root.view.pending && !root.view.checking-connection && !root.view.connected: Text {
+            text: root.view.usage-limited ? @tr("ChatGPT usage limit reached.") : root.view.check-models ? @tr("Check which models your plan can use.") : @tr("Connect ChatGPT before sending.");
+            font-size: Theme.font-small;
+            color: Theme.text-muted; wrap: word-wrap; vertical-alignment: center; min-width: 0px; horizontal-stretch: 1;
+        }
+        if root.view.active && !root.view.completed && !root.view.pending && (root.view.connected || root.view.usage-limited): ActionButton { text: @tr("Manage usage"); variant: ButtonVariant.subtle; clicked => { root.chatgpt-action(ChatCommand.manage-usage, 0); } }
+        if root.view.active && !root.view.completed && !root.view.pending && root.view.check-models && !root.view.usage-limited: ActionButton { text: @tr("Check available models"); variant: ButtonVariant.subtle; enabled: !root.view.checking-connection; clicked => { root.chatgpt-action(ChatCommand.models, 0); } }
+        if root.view.active && !root.view.completed && !root.view.pending && !root.view.connected && !root.view.usage-limited && !root.view.check-models: ActionButton { text: @tr("AI connections"); variant: ButtonVariant.subtle; enabled: !root.view.checking-connection; clicked => { root.action(AiTaskCommand.connect, 0); } }
+        if root.view.active && !root.view.completed: ActionButton { text: @tr("Send to ChatGPT"); primary: true; enabled: root.view.can-send; clicked => { root.action(AiTaskCommand.send, 0); } }
+        if root.view.draft-ready: ActionButton { text: @tr("Open review draft"); primary: true; clicked => { root.action(AiTaskCommand.open-draft, 0); } }
+        if root.view.editable-result: ActionButton { text: @tr("Copy text"); enabled: root.view.text != ""; clicked => { root.action(AiTaskCommand.copy, 0); } }
+        if root.view.editable-result: ActionButton { text: @tr("Save text"); primary: true; enabled: root.view.text != ""; clicked => { root.action(AiTaskCommand.save, 0); } }
+    }
+}

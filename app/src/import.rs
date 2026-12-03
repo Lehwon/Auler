@@ -1,8 +1,10 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::Write;
-use std::path::Path;
+use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::time::Duration;
 
 use auler_domain::model::{SourceRef, Target, TermData, TermKey, TermSeason, TimeWindow};
 use auler_domain::resolve::{Issue, IssueKind};
@@ -15,7 +17,7 @@ use auler_store::{
 };
 use serde_json::Value;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::file_dialog::{FileDialog, choose};
 use crate::workspace::{Session, refresh};
@@ -33,7 +35,23 @@ pub(crate) struct ImportState {
     applied: usize,
     from_review: bool,
     rejecting: bool,
+    read_cancelled: bool,
     error: Option<ImportNotice>,
+}
+
+#[derive(Default)]
+pub(crate) struct WorkbookReader {
+    job: Option<WorkbookJob>,
+    timer: Timer,
+}
+
+struct WorkbookJob {
+    receiver: Receiver<Result<WorkbookPreview, ImportError>>,
+    file: String,
+    workspace: PathBuf,
+    term: TermKey,
+    replacement: Option<(i64, u64)>,
+    cancelling: bool,
 }
 
 enum ImportNotice {
@@ -43,15 +61,16 @@ enum ImportNotice {
     Store(StoreError),
     File(std::io::Error),
     SavedNeedsReload,
+    ReaderStopped,
 }
 
 pub(crate) fn bind(ui: &AppWindow, state: &Rc<RefCell<Session>>) {
     let (weak, session) = (ui.as_weak(), state.clone());
     ui.on_import_command(move |action| {
         let Some(ui) = weak.upgrade() else { return };
-        let mut session = session.borrow_mut();
-        command(&ui, &mut session, action);
-        render(&ui, &session);
+        let mut current = session.borrow_mut();
+        command(&ui, &session, &mut current, action);
+        render(&ui, &current);
     });
     let (weak, session) = (ui.as_weak(), state.clone());
     ui.on_import_select(move |index| {
@@ -104,20 +123,36 @@ pub(crate) fn bind(ui: &AppWindow, state: &Rc<RefCell<Session>>) {
         let Some(ui) = weak.upgrade() else {
             return EventResult::Propagate;
         };
+        crate::accessibility::window_event(&ui, event);
+        #[cfg(windows)]
+        if ui.get_page() == 9
+            && let winit::event::WindowEvent::DroppedFile(path) = event
+            && let Ok(mut current) = session.try_borrow_mut()
+        {
+            crate::chatgpt::scope::open_file(&ui, &session, &mut current, path.clone());
+            crate::chatgpt::scope::render(&ui, &current);
+            return EventResult::PreventDefault;
+        }
         if ui.get_page() == 8
             && let winit::event::WindowEvent::DroppedFile(path) = event
-            && let Ok(mut session) = session.try_borrow_mut()
-            && session.import.stage <= 1
+            && let Ok(mut current) = session.try_borrow_mut()
+            && current.import.stage <= 1
         {
-            load_file(&mut session, path, false);
-            render(&ui, &session);
+            start_workbook(&ui, &session, &mut current, path.clone(), false);
+            render(&ui, &current);
             return EventResult::PreventDefault;
         }
         EventResult::Propagate
     });
 }
 
-fn command(ui: &AppWindow, session: &mut Session, action: i32) {
+fn command(ui: &AppWindow, shared: &Rc<RefCell<Session>>, session: &mut Session, action: i32) {
+    if let Some(job) = &mut session.workbook_reader.job {
+        match action {
+            0 | 6 | 8 | 14 => job.cancelling = true,
+            _ => return,
+        }
+    }
     match action {
         0 | 6 => {
             let to_review = action == 6 || session.import.from_review;
@@ -129,12 +164,7 @@ fn command(ui: &AppWindow, session: &mut Session, action: i32) {
             ui.set_page(if to_review { 4 } else { 1 });
         }
         1 | 7 => match choose(ui, FileDialog::OpenWorkbook) {
-            Ok(Some(path)) => {
-                load_file(session, &path, action == 7);
-                if action == 7 {
-                    sync_review(ui, session);
-                }
-            }
+            Ok(Some(path)) => start_workbook(ui, shared, session, path, action == 7),
             Ok(None) => {}
             Err(error) => session.import.error = Some(ImportNotice::File(error)),
         },
@@ -186,23 +216,42 @@ fn target(session: &Session) -> Option<TermKey> {
     session.data.as_ref().map(|data| data.setup.key)
 }
 
-fn load_file(session: &mut Session, path: &Path, replace: bool) {
-    let Some(target) = target(session) else {
+fn start_workbook(
+    ui: &AppWindow,
+    shared: &Rc<RefCell<Session>>,
+    session: &mut Session,
+    path: PathBuf,
+    replace: bool,
+) {
+    let (Some(term), Some(workspace)) = (target(session), &session.workspace) else {
         return;
     };
+    if session.workbook_reader.job.is_some() {
+        return;
+    }
+    let replacement = if replace {
+        let Some(draft) = &session.import.draft else {
+            return;
+        };
+        Some((draft.id, draft.version))
+    } else {
+        None
+    };
+    let file = path
+        .file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned();
     if !replace {
         session.import = ImportState {
-            file: path
-                .file_name()
-                .unwrap_or(path.as_os_str())
-                .to_string_lossy()
-                .into_owned(),
+            file: file.clone(),
             stage: 1,
             ..ImportState::default()
         };
     }
     let import = &mut session.import;
     import.error = None;
+    import.read_cancelled = false;
     if !path
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("xlsx"))
@@ -210,31 +259,105 @@ fn load_file(session: &mut Session, path: &Path, replace: bool) {
         import.error = Some(ImportNotice::InvalidExtension);
         return;
     }
-    let preview = match auler_io::xlsx::import_with_preview(path) {
+    let (sender, receiver) = mpsc::channel();
+    if let Err(error) = std::thread::Builder::new()
+        .name("auler-workbook".into())
+        .spawn(move || {
+            let _ = sender.send(auler_io::xlsx::import_with_preview(&path));
+        })
+    {
+        import.error = Some(ImportNotice::File(error));
+        return;
+    }
+    session.workbook_reader.job = Some(WorkbookJob {
+        receiver,
+        file,
+        workspace: workspace.path().to_owned(),
+        term,
+        replacement,
+        cancelling: false,
+    });
+    let (weak, shared) = (ui.as_weak(), Rc::downgrade(shared));
+    session.workbook_reader.timer.start(
+        TimerMode::Repeated,
+        Duration::from_millis(35),
+        move || {
+            let (Some(ui), Some(shared)) = (weak.upgrade(), shared.upgrade()) else {
+                return;
+            };
+            let Ok(mut session) = shared.try_borrow_mut() else {
+                return;
+            };
+            poll_workbook(&ui, &mut session);
+        },
+    );
+}
+
+fn poll_workbook(ui: &AppWindow, session: &mut Session) {
+    let Some(job) = &session.workbook_reader.job else {
+        return;
+    };
+    let same_context = ui.get_page() == 8
+        && target(session) == Some(job.term)
+        && session
+            .workspace
+            .as_ref()
+            .is_some_and(|workspace| workspace.path() == job.workspace)
+        && session
+            .import
+            .draft
+            .as_ref()
+            .map(|draft| (draft.id, draft.version))
+            == job.replacement;
+    let result = match job.receiver.try_recv() {
+        Ok(result) => result.map_err(ImportNotice::Workbook),
+        Err(TryRecvError::Disconnected) => Err(ImportNotice::ReaderStopped),
+        Err(TryRecvError::Empty) => {
+            if !same_context {
+                session.workbook_reader.job.as_mut().unwrap().cancelling = true;
+            }
+            return;
+        }
+    };
+    let job = session.workbook_reader.job.take().unwrap();
+    session.workbook_reader.timer.stop();
+    if same_context && job.cancelling {
+        session.import.read_cancelled = true;
+    } else if same_context {
+        finish_workbook(ui, session, job, result);
+    }
+    render(ui, session);
+}
+
+fn finish_workbook(
+    ui: &AppWindow,
+    session: &mut Session,
+    job: WorkbookJob,
+    result: Result<WorkbookPreview, ImportNotice>,
+) {
+    let import = &mut session.import;
+    let preview = match result {
         Ok(preview) => preview,
         Err(error) => {
-            import.error = Some(ImportNotice::Workbook(error));
+            import.error = Some(error);
             return;
         }
     };
     let term = &preview.document.term;
-    if term.year != target.year || TermSeason::parse(&term.season) != Some(target.season) {
-        import.error = Some(ImportNotice::DifferentTerm(target));
+    if term.year != job.term.year || TermSeason::parse(&term.season) != Some(job.term.season) {
+        import.error = Some(ImportNotice::DifferentTerm(job.term));
         return;
     }
-    if replace {
-        let (Some(workspace), Some(draft)) = (&session.workspace, import.draft.as_ref()) else {
+    if let Some((id, version)) = job.replacement {
+        let Some(workspace) = &session.workspace else {
             return;
         };
-        match workspace.refresh_review(draft.id, draft.version, Some(preview.document)) {
+        match workspace.refresh_review(id, version, Some(preview.document)) {
             Ok(draft) => {
                 import.original = preview.worksheets;
-                import.file = path
-                    .file_name()
-                    .unwrap_or(path.as_os_str())
-                    .to_string_lossy()
-                    .into_owned();
+                import.file = job.file;
                 update_preview(import, draft, true);
+                sync_review(ui, session);
             }
             Err(error) => import.error = Some(ImportNotice::Store(error)),
         }
@@ -275,10 +398,26 @@ fn open_saved(ui: &AppWindow, session: &mut Session, id: i64) {
     session.import = ImportState::default();
     session.import.from_review = true;
     match workspace.review(id) {
-        Ok(draft) => update_preview(&mut session.import, draft, false),
+        Ok(draft) => {
+            update_preview(&mut session.import, draft, false);
+            #[cfg(windows)]
+            session.mcp.review_opened(ui, id);
+        }
         Err(error) => session.import.error = Some(ImportNotice::Store(error)),
     }
     ui.set_page(8);
+}
+
+#[cfg(windows)]
+pub(crate) fn open_chat_draft(
+    ui: &AppWindow,
+    session: &mut Session,
+    id: i64,
+    original: Vec<WorksheetPreview>,
+) {
+    open_saved(ui, session, id);
+    session.import.original = original;
+    render(ui, session);
 }
 
 fn refresh_draft(session: &mut Session) {
@@ -447,6 +586,13 @@ pub(crate) fn render(ui: &AppWindow, session: &Session) {
         target_term,
         from_review: state.from_review,
         rejecting: state.rejecting,
+        loading: session.workbook_reader.job.is_some(),
+        cancelling: session
+            .workbook_reader
+            .job
+            .as_ref()
+            .is_some_and(|job| job.cancelling),
+        read_cancelled: state.read_cancelled,
         error: state
             .error
             .as_ref()
@@ -483,6 +629,13 @@ pub(crate) fn render(ui: &AppWindow, session: &Session) {
                 .map(|issue| workbook_issue(&labels, &issue.kind, &issue.source, korean)),
         );
     }
+    if view.loading {
+        view.can_review = false;
+        view.can_apply = false;
+        view.can_refresh = false;
+        view.can_replace = false;
+        view.can_reject = false;
+    }
     ui.set_import_view(view);
 }
 
@@ -500,6 +653,7 @@ fn render_review(
     let status = draft.status(revision);
     view.complete = status.is_complete();
     view.origin = crate::review_screen::origin_label(labels, draft.origin);
+    view.reference_version = labels.invoke_draft(draft.base_revision.min(i32::MAX as u64) as i32);
     (view.status, view.status_tone) = crate::review_screen::status_label(labels, status);
     view.can_reject = state.from_review && !status.is_complete() && !draft.term_finalized;
     view.can_refresh = status == ReviewStatus::BaseChanged
@@ -574,7 +728,7 @@ fn render_review(
             title: row_title(labels, row, korean),
             state: state_text,
             tone,
-            source: source_text(row.item.source.as_ref()),
+            source: source_text(labels, row.item.source.as_ref()),
             checked: state.selected.contains(&row.item.path) && selectable(row),
             enabled: state.stage == 2
                 && selectable(row)
@@ -589,7 +743,7 @@ fn render_review(
         .map(|issue| input_issue(labels, issue))
         .collect();
     if let Some(row) = draft.items.get(state.current) {
-        view.current_source = source_text(row.item.source.as_ref());
+        view.current_source = source_text(labels, row.item.source.as_ref());
         let workbook_row = row.item.source.as_ref().and_then(|source| {
             let sheet = source.sheet.as_deref()?;
             let row = source.row?;
@@ -608,7 +762,12 @@ fn render_review(
                 .map(|cell| format!("{}{number}   {}", cell.column, cell.text).into())
                 .collect()
         } else {
-            json_lines(labels, &row.item.input, korean)
+            json_lines(
+                labels,
+                &row.item.input,
+                korean,
+                row.item.path.split('[').next().unwrap_or(""),
+            )
         };
         let mut seen = HashSet::new();
         let prefix = format!("{}.", row.item.path);
@@ -622,7 +781,7 @@ fn render_review(
             {
                 continue;
             }
-            let location = source_text(Some(source));
+            let location = source_text(labels, Some(source));
             if !seen.insert(location.clone()) {
                 continue;
             }
@@ -670,13 +829,16 @@ fn render_review(
     view.issues = model(issues);
 }
 
-fn source_text(source: Option<&SourceRef>) -> SharedString {
+fn source_text(labels: &Labels, source: Option<&SourceRef>) -> SharedString {
     let Some(source) = source else {
         return "".into();
     };
-    let cell = match source.row {
-        Some(row) => format!("{}{}", source.column.as_deref().unwrap_or(""), row),
-        None => source.column.clone().unwrap_or_default(),
+    let cell = match (source.row, source.column.as_deref()) {
+        (Some(row), Some(column)) => format!("{column}{row}"),
+        (Some(row), None) => labels
+            .invoke_import_source_row(row.to_string().into())
+            .to_string(),
+        (None, column) => column.unwrap_or_default().to_owned(),
     };
     [
         source.file.as_deref().unwrap_or(""),
@@ -727,7 +889,6 @@ fn field_label(labels: &Labels, key: &str, korean: bool) -> SharedString {
         "instructors" => "instructor_codes",
         "groups" => "group_codes",
         "equipment" => "equipment_needs",
-        "schedule_checked" => "confirmed_date",
         "info_source" => "source",
         "scope" => "equipment_scope",
         "grade" => "year",
@@ -753,12 +914,24 @@ fn field_label(labels: &Labels, key: &str, korean: bool) -> SharedString {
         )
 }
 
-fn json_lines(labels: &Labels, value: &Value, korean: bool) -> Vec<SharedString> {
+fn review_field<'a>(parent: &str, key: &'a str) -> &'a str {
+    match (parent, key) {
+        ("instructor" | "instructors", "code") => "instructor_code",
+        ("equipment", "code") => "equipment_code",
+        ("group" | "groups", "code") | ("groups" | "target", "group") => "group_code",
+        ("courses", "code") | ("sections" | "section" | "placements", "course") => "course_code",
+        ("sections", "kind") => "class_kind",
+        _ => key,
+    }
+}
+
+fn json_lines(labels: &Labels, value: &Value, korean: bool, parent: &str) -> Vec<SharedString> {
     match value {
         Value::Object(map) => map
             .iter()
             .filter(|(key, _)| !matches!(key.as_str(), "id" | "source"))
             .filter_map(|(key, value)| {
+                let key = review_field(parent, key);
                 let text = field_text(labels, key, value, korean);
                 (!text.is_empty())
                     .then(|| format!("{}   {text}", field_label(labels, key, korean)).into())
@@ -774,6 +947,9 @@ fn field_text(labels: &Labels, key: &str, value: &Value, korean: bool) -> String
         Value::Bool(v) => labels.invoke_import_boolean(*v).to_string(),
         Value::Number(v) => v.to_string(),
         Value::String(text) => {
+            if key == "kind" && text == "avoid_times" {
+                return labels.get_avoid_times_rule().to_string();
+            }
             let choices = match key {
                 "class_kind" => template::CLASS_KINDS,
                 "kind" | "room_kind" => template::ROOM_KINDS,
@@ -814,9 +990,19 @@ fn field_text(labels: &Labels, key: &str, value: &Value, korean: bool) -> String
         Value::Object(fields) => fields
             .iter()
             .filter(|(key, _)| !matches!(key.as_str(), "id" | "source"))
-            .filter_map(|(key, value)| {
-                let text = field_text(labels, key, value, korean);
-                (!text.is_empty()).then(|| format!("{} {text}", field_label(labels, key, korean)))
+            .filter_map(|(child, value)| {
+                let field = review_field(key, child);
+                let text = field_text(labels, field, value, korean);
+                if text.is_empty() {
+                    return None;
+                }
+                if key == "target"
+                    && child == "instructor"
+                    && value.get("code").is_some_and(|code| !code.is_null())
+                {
+                    return Some(text);
+                }
+                Some(format!("{} {text}", field_label(labels, field, korean)))
             })
             .collect::<Vec<_>>()
             .join(" · "),
@@ -834,12 +1020,13 @@ fn converted_lines(
         return Vec::new();
     };
     let after = display_fields(labels, after, data, draft, true);
+    let parent = row.item.path.split('[').next().unwrap_or("");
     let Some(before) = row.item.before.as_ref() else {
-        return json_lines(labels, &after, korean);
+        return json_lines(labels, &after, korean, parent);
     };
     let before = display_fields(labels, before, data, draft, false);
     let (Some(previous), Some(proposed)) = (before.as_object(), after.as_object()) else {
-        return json_lines(labels, &after, korean);
+        return json_lines(labels, &after, korean, parent);
     };
     let keys: std::collections::BTreeSet<_> = previous.keys().chain(proposed.keys()).collect();
     let changed: Vec<_> = keys
@@ -859,7 +1046,7 @@ fn converted_lines(
             );
             (before != after).then(|| {
                 labels.invoke_catalog_change_line(
-                    field_label(labels, key, korean),
+                    field_label(labels, review_field(parent, key), korean),
                     before.into(),
                     after.into(),
                 )
@@ -867,7 +1054,7 @@ fn converted_lines(
         })
         .collect();
     if changed.is_empty() {
-        json_lines(labels, &after, korean)
+        json_lines(labels, &after, korean, parent)
     } else {
         changed
     }
@@ -1044,6 +1231,17 @@ fn display_fields(
             );
         }
         ReviewValue::Room(value) => {
+            fields.remove("schedule_checked");
+            fields.remove("schedule_checks");
+            if let Some(date) = value.checked_on(draft.term) {
+                fields.insert("confirmed_date".into(), date.to_string().into());
+                fields.insert(
+                    "schedule_term".into(),
+                    term_label(labels, draft.term).to_string().into(),
+                );
+            } else if let Some(date) = value.schedule_checked {
+                fields.insert("unscoped_date".into(), date.to_string().into());
+            }
             fields.remove("key");
             fields.remove("equipment");
             let kind = fields.remove("kind").unwrap_or_default();
@@ -1072,6 +1270,62 @@ fn display_fields(
             );
         }
         ReviewValue::Section(value) => {
+            let overrides: Vec<_> = value
+                .part_requirements
+                .iter()
+                .map(|row| {
+                    let mut view = serde_json::Map::new();
+                    view.insert("part".into(), row.part.into());
+                    if let Some(teachers) = &row.instructors {
+                        let names = teachers
+                            .iter()
+                            .filter_map(|id| instructor(*id))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        view.insert(
+                            "instructors".into(),
+                            if names.is_empty() {
+                                labels.get_no_requirements().to_string()
+                            } else {
+                                names
+                            }
+                            .into(),
+                        );
+                    }
+                    if let Some(kind) = row.room_kind {
+                        view.insert(
+                            "room_kind".into(),
+                            serde_json::to_value(kind).unwrap_or_default(),
+                        );
+                    }
+                    if let Some(items) = &row.equipment {
+                        let names = items
+                            .iter()
+                            .filter_map(|need| {
+                                Some(format!(
+                                    "{} × {}",
+                                    equipment(need.equipment)?,
+                                    need.quantity
+                                ))
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        view.insert(
+                            "equipment".into(),
+                            if names.is_empty() {
+                                labels.get_no_requirements().to_string()
+                            } else {
+                                names
+                            }
+                            .into(),
+                        );
+                    }
+                    Value::Object(view)
+                })
+                .collect();
+            if !overrides.is_empty() {
+                fields.insert("part_requirements".into(), Value::Array(overrides));
+            }
             fields.remove("course");
             fields.remove("code");
             fields.remove("enrollment");
@@ -1223,12 +1477,13 @@ fn input_issue(labels: &Labels, issue: &Issue) -> SharedString {
             labels.get_import_instructor()
         }
         IssueKind::UnknownReference { .. } => labels.get_catalog_unknown_code(),
+        IssueKind::ExistingScheduleConflict => labels.get_import_schedule_conflict(),
         IssueKind::Duplicate { .. } | IssueKind::DuplicateRow { .. } => {
             labels.get_catalog_duplicate()
         }
         _ => labels.get_import_check_value(),
     };
-    let at = source_text(issue.source.as_ref());
+    let at = source_text(labels, issue.source.as_ref());
     labels.invoke_import_diagnostic(
         if at.is_empty() {
             issue.path.as_str().into()
@@ -1284,7 +1539,7 @@ fn workbook_issue(
             labels.invoke_import_conflicting_field(key.as_str().into(), column_label(field))
         }
     };
-    labels.invoke_import_diagnostic(source_text(Some(source)), message)
+    labels.invoke_import_diagnostic(source_text(labels, Some(source)), message)
 }
 
 fn notice(labels: &Labels, error: &ImportNotice) -> SharedString {
@@ -1295,6 +1550,7 @@ fn notice(labels: &Labels, error: &ImportNotice) -> SharedString {
         }
         ImportNotice::Workbook(ImportError::Validation(_)) => labels.get_import_invalid_workbook(),
         ImportNotice::Workbook(_) => labels.get_import_unreadable(),
+        ImportNotice::ReaderStopped => labels.get_import_unreadable(),
         ImportNotice::Store(StoreError::StaleReview | StoreError::StaleRevision { .. }) => {
             labels.get_import_stale()
         }
@@ -1348,6 +1604,8 @@ mod tests {
     use i_slint_backend_testing::{TestingBackend, TestingBackendOptions};
     use rust_xlsxwriter::Workbook;
     use slint::Model;
+    use std::path::Path;
+    use std::time::Instant;
 
     fn fixture(path: &Path) {
         let mut workbook = Workbook::new();
@@ -1390,6 +1648,15 @@ mod tests {
         workbook.save(path).unwrap();
     }
 
+    fn wait_for_workbook(ui: &AppWindow, session: &mut Session) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while session.workbook_reader.job.is_some() {
+            assert!(Instant::now() < deadline, "workbook parser did not finish");
+            poll_workbook(ui, session);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
     #[test]
     fn workbook_preview_applies_only_the_confirmed_rows() {
         let directory = tempfile::tempdir().unwrap();
@@ -1403,7 +1670,8 @@ mod tests {
             .create_term(setup, ChangeMeta::direct("Term"))
             .unwrap();
         let base = workspace.revision().unwrap();
-        let mut session = Session::default();
+        let shared = Rc::new(RefCell::new(Session::default()));
+        let mut session = shared.borrow_mut();
         session.workspace = Some(workspace);
         slint::platform::set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
             mock_time: true,
@@ -1414,8 +1682,23 @@ mod tests {
         let ui = AppWindow::new().unwrap();
         crate::init_shell(&ui, 0);
         refresh(&ui, &mut session, Some(term)).ok().unwrap();
-        load_file(&mut session, &path, false);
+        ui.set_live_workspace(true);
+        ui.set_page(8);
+        ui.window().set_size(slint::LogicalSize::new(1024.0, 640.0));
+        ui.show().unwrap();
+        start_workbook(&ui, &shared, &mut session, path.clone(), false);
         render(&ui, &session);
+        assert!(ui.get_import_view().loading && !ui.get_import_view().can_review);
+        snapshot(&ui, "ko-1024x640-import-reading");
+        command(&ui, &shared, &mut session, 14);
+        wait_for_workbook(&ui, &mut session);
+        assert!(ui.get_import_view().read_cancelled && !ui.get_import_view().can_review);
+        assert_eq!(
+            session.workspace.as_ref().unwrap().revision().unwrap(),
+            base
+        );
+        start_workbook(&ui, &shared, &mut session, path, false);
+        wait_for_workbook(&ui, &mut session);
         assert!(ui.get_import_view().can_review);
         assert!(
             ui.get_import_view()
@@ -1423,7 +1706,7 @@ mod tests {
                 .iter()
                 .any(|sheet| sheet.contains("sections"))
         );
-        command(&ui, &mut session, 3);
+        command(&ui, &shared, &mut session, 3);
         let draft = session.import.draft.as_ref().unwrap();
         let id = draft.id;
         assert_eq!(session.review_ids, vec![id]);
@@ -1487,14 +1770,14 @@ mod tests {
         assert!(ui.get_import_view().can_refresh);
         assert!(!ui.get_import_view().can_apply);
         snapshot(&ui, "en-1024x640-import-stale");
-        command(&ui, &mut session, 5);
+        command(&ui, &shared, &mut session, 5);
         assert!(session.import.error.is_none());
         assert_eq!(
             session.import.draft.as_ref().unwrap().version,
             current.version
         );
         assert!(session.import.selected.is_empty());
-        command(&ui, &mut session, 9);
+        command(&ui, &shared, &mut session, 9);
         session.import.selected.remove("sections[1]");
         apply_selected(&ui, &mut session);
         assert!(session.import.error.is_none());
@@ -1512,9 +1795,9 @@ mod tests {
         assert!(ui.get_import_view().has_remaining);
         assert!(!ui.get_import_view().rows.iter().any(|row| row.enabled));
         snapshot(&ui, "en-1024x640-import-partial");
-        command(&ui, &mut session, 10);
+        command(&ui, &shared, &mut session, 10);
         assert_eq!(session.import.stage, 2);
-        command(&ui, &mut session, 9);
+        command(&ui, &shared, &mut session, 9);
         apply_selected(&ui, &mut session);
         render(&ui, &session);
         assert_eq!(session.import.stage, 3);

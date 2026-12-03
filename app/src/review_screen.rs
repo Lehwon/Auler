@@ -60,10 +60,27 @@ pub(crate) fn reload(
     reviews: Vec<ReviewOverview>,
     checks: FinalizationChecks,
 ) {
-    session.review_screen.reviews = reviews;
     session.review_screen.checks = checks;
-    render_queue(ui, session);
+    reload_queue(ui, session, reviews);
     render_final(ui, session);
+}
+
+pub(crate) fn reload_queue(ui: &AppWindow, session: &mut Session, reviews: Vec<ReviewOverview>) {
+    session.review_screen.reviews = reviews;
+    render_queue(ui, session);
+}
+
+#[cfg(windows)]
+pub(crate) fn select_received(ui: &AppWindow, session: &mut Session, id: i64) -> bool {
+    let state = &mut session.review_screen;
+    if !state.reviews.iter().any(|review| review.id == id) {
+        return false;
+    }
+    state.filter = 0;
+    state.selected = Some(id);
+    render_queue(ui, session);
+    ui.set_page(4);
+    true
 }
 
 fn command(ui: &AppWindow, session: &mut Session, action: i32, value: i32) {
@@ -257,17 +274,18 @@ fn render_queue(ui: &AppWindow, session: &Session) {
         })
         .collect();
     let selected = rows.iter().find(|row| row.selected).cloned();
-    let request = selected
+    let draft = selected
         .as_ref()
         .and_then(|row| state.reviews.get(row.index as usize))
-        .and_then(|row| {
-            session
-                .workspace
-                .as_ref()?
-                .review(row.id)
-                .ok()?
-                .submission_id
-        })
+        .and_then(|row| session.workspace.as_ref()?.review(row.id).ok());
+    let session_name = draft
+        .as_ref()
+        .filter(|draft| draft.origin == Origin::Mcp)
+        .map(|draft| draft.submitted_by.as_str())
+        .unwrap_or_default();
+    let request = draft
+        .as_ref()
+        .and_then(|draft| draft.submission_id.as_deref())
         .unwrap_or_default();
     ui.set_review_queue(ReviewQueueView {
         active: state.filter,
@@ -283,6 +301,7 @@ fn render_queue(ui: &AppWindow, session: &Session) {
         selected: selected.is_some(),
         detail: selected.unwrap_or_default(),
         request: request.into(),
+        session_name: session_name.into(),
         unassigned: count(state.checks.unassigned),
         conflicts: count(state.checks.hard_conflicts),
     });
@@ -399,8 +418,10 @@ fn snapshot_row(labels: &Labels, data: &TermData, placement: &Placement) -> Opti
         .periods
         .get(usize::from(placement.start) + usize::from(span))?;
     let day = labels.invoke_weekday(placement.day.index() as i32);
-    let title: SharedString =
-        format!("{} · {} · {}", course.code, course.name, section.code).into();
+    let title = labels.invoke_section_title(
+        format!("{} · {}", course.code, course.name).into(),
+        section.code.to_string().into(),
+    );
     let placement_title = if section.split.len() > 1 {
         labels.invoke_work_part(title, i32::from(placement.meeting.part) + 1)
     } else {

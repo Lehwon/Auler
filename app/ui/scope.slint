@@ -1,0 +1,228 @@
+import { CheckBox, LineEdit, ListView, TextEdit } from "std-widgets.slint";
+import { ActionButton, ButtonVariant, Divider, PageHeader, SectionHeader, StatusBanner, TermSelector } from "components.slint";
+import { Panel, Theme, Tone } from "theme.slint";
+import { ChatCommand } from "chatgpt.slint";
+import { Labels } from "labels.slint";
+
+export enum ScopeCommand { start-workbook, cancel, connect, send, sheet, apply-range, names, include-field, alias-field, open-draft }
+
+export struct ScopeField { index: int, label: string, example: string, include: bool, alias: bool }
+export struct ScopeCell { address: string, original: string, value: string, excluded: bool }
+export struct ScopeView {
+    active: bool,
+    pending: bool,
+    loading: bool,
+    connected: bool,
+    model-name: string,
+    checking-connection: bool,
+    activity: string,
+    cancelling: bool,
+    cancelled: bool,
+    check-models: bool,
+    usage-limited: bool,
+    can-send: bool,
+    file: string,
+    sheets: [string],
+    sheet-index: int,
+    range: string,
+    send-names: bool,
+    fields: [ScopeField],
+    cells: [ScopeCell],
+    merges: string,
+    summary: string,
+    preview-range: string,
+    range-dirty: bool,
+    payload: string,
+    prompt: string,
+    omitted: string,
+    omitted-merges: string,
+    notice: string,
+    result: string,
+}
+
+export component ChatScopePage inherits VerticalLayout {
+    in property <ScopeView> view;
+    in property <string> term;
+    in property <string> connection-notice;
+    callback action(ScopeCommand, int);
+    callback range-changed(string);
+    callback chatgpt-action(ChatCommand, int);
+    property <bool> editable: !root.view.pending && !root.view.loading && root.view.result == "";
+    property <bool> has-preview: root.view.payload != "" && root.view.result == "";
+    property <bool> show-payload;
+
+    padding: Theme.page-padding;
+    spacing: Theme.space-md;
+    PageHeader {
+        title: @tr("Confirm data to send");
+        subtitle: @tr("Convert Excel into a review draft") + " · " + root.term;
+        ActionButton {
+            text: root.view.pending ? Labels.chat-cancel-request : root.view.result == "" ? @tr("Cancel") : @tr("Close");
+            variant: ButtonVariant.subtle;
+            enabled: !root.view.cancelling;
+            clicked => { root.action(ScopeCommand.cancel, 0); }
+        }
+    }
+    if root.view.result == "": StatusBanner { message: @tr("Review the exact values below before sharing them with ChatGPT. Exclude or replace identifying values with aliases."); }
+    if root.view.notice != "": StatusBanner { message: root.view.notice; tone: Tone.warning; }
+    if !root.view.pending && root.view.notice == "" && root.connection-notice != "": StatusBanner { message: root.connection-notice; tone: Tone.warning; }
+    if root.view.loading: StatusBanner { message: @tr("Preparing the local preview…"); }
+    if !root.view.active && !root.view.loading: HorizontalLayout {
+        alignment: start;
+        ActionButton { text: @tr("Choose XLSX file"); primary: true; clicked => { root.action(ScopeCommand.start-workbook, 0); } }
+    }
+    if !root.view.active: Rectangle { vertical-stretch: 1; }
+    if root.view.active: HorizontalLayout {
+        spacing: Theme.space-md;
+        vertical-stretch: 1;
+        Panel {
+            preferred-width: 360px;
+            min-width: 310px;
+            max-width: 385px;
+            horizontal-stretch: 0;
+            VerticalLayout {
+                padding: Theme.panel-padding-compact;
+                spacing: Theme.space-medium;
+                SectionHeader {
+                    title: @tr("Selected file");
+                    ActionButton {
+                        text: @tr("Change file");
+                        variant: ButtonVariant.subtle;
+                        enabled: !root.view.pending && !root.view.loading;
+                        clicked => { root.action(ScopeCommand.start-workbook, 0); }
+                    }
+                }
+                Text {
+                    text: root.view.file;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.font-small;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+                TermSelector {
+                    model: root.view.sheets; selected-index: root.view.sheet-index;
+                    accessible-label: @tr("Worksheet"); enabled: root.editable;
+                    selected => { root.action(ScopeCommand.sheet, self.current-index); }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-small;
+                    area := LineEdit {
+                        text: root.view.range; enabled: root.editable; placeholder-text: @tr("Cell range"); accessible-label: @tr("Cell range");
+                        edited(value) => { root.range-changed(value); }
+                        accepted => { if !Theme.ime-composing { root.action(ScopeCommand.apply-range, 0); } }
+                    }
+                    ActionButton { text: @tr("Preview range"); primary: root.view.range-dirty; enabled: root.editable; clicked => { root.action(ScopeCommand.apply-range, 0); } }
+                }
+                CheckBox { text: @tr("Include original file and sheet names"); checked: root.view.send-names; enabled: root.editable; toggled => { root.action(ScopeCommand.names, self.checked ? 1 : 0); } }
+                Divider {}
+                SectionHeader { title: @tr("Included fields"); }
+                fields := ListView {
+                    accessible-label: @tr("Included fields");
+                    for field in root.view.fields: VerticalLayout {
+                        width: fields.visible-width - Theme.scrollbar-gutter;
+                        HorizontalLayout {
+                            min-height: Theme.control-height;
+                            spacing: Theme.space-small;
+                            Text { text: field.label + (field.example != "" ? " · " + field.example : ""); color: Theme.text; overflow: elide; min-width: 0px; vertical-alignment: center; horizontal-stretch: 1; }
+                            CheckBox { text: @tr("Include"); checked: field.include; enabled: root.editable; accessible-label: field.label + " · " + self.text; toggled => { root.action(ScopeCommand.include-field, field.index); } }
+                            CheckBox { text: @tr("Use alias"); checked: field.alias; enabled: field.include && root.editable; accessible-label: field.label + " · " + self.text; toggled => { root.action(ScopeCommand.alias-field, field.index); } }
+                        }
+                        Divider {}
+                    }
+                }
+            }
+        }
+        Panel {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: Theme.panel-padding-compact;
+                spacing: Theme.space-medium;
+                SectionHeader {
+                    title: root.view.result == "" ? @tr("Data to send") : @tr("Review draft");
+                    show-divider: true;
+                    if root.has-preview: ActionButton {
+                        text: root.show-payload ? @tr("Compare cells") : @tr("View JSON");
+                        variant: ButtonVariant.subtle;
+                        clicked => { root.show-payload = !root.show-payload; }
+                    }
+                }
+                if root.has-preview: Text { text: root.view.summary; color: Theme.text-muted; font-size: Theme.font-small; overflow: elide; }
+                if root.has-preview: Text { text: root.term + " · " + root.view.preview-range; color: Theme.text-muted; font-size: Theme.font-small; wrap: word-wrap; }
+                if root.has-preview && root.view.prompt != "": Text { text: @tr("Additional request sent") + " · " + root.view.prompt; accessible-label: self.text; color: Theme.text-muted; font-size: Theme.font-small; overflow: elide; }
+                if root.has-preview && root.view.range-dirty: StatusBanner { message: @tr("The table still shows the previous range. Preview the edited range to send it."); tone: Tone.warning; }
+                if root.has-preview && root.show-payload: TextEdit {
+                    text: root.view.payload;
+                    read-only: true;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.font-small;
+                    vertical-stretch: 1;
+                    accessible-label: @tr("Data to send");
+                }
+                if root.view.result != "": StatusBanner { message: root.view.result; tone: Tone.success; }
+                if root.view.result != "": Rectangle { vertical-stretch: 1; }
+                if root.has-preview && !root.show-payload: Rectangle {
+                    height: 30px;
+                    background: Theme.surface-subtle;
+                    border-top-left-radius: Theme.radius-sm;
+                    border-top-right-radius: Theme.radius-sm;
+                    HorizontalLayout {
+                        padding-left: Theme.space-medium;
+                        padding-right: Theme.space-medium;
+                        spacing: Theme.space-medium;
+                        Text { width: 52px; text: @tr("Cell"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-muted; vertical-alignment: center; }
+                        Text { text: @tr("Local value"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-muted; horizontal-stretch: 1; preferred-width: 0px; vertical-alignment: center; }
+                        Text { text: @tr("Sent value"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-muted; horizontal-stretch: 1; preferred-width: 0px; vertical-alignment: center; }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+                }
+                if root.has-preview && !root.show-payload: cells := ListView {
+                    vertical-stretch: 1;
+                    accessible-label: @tr("Data to send");
+                    for cell in root.view.cells: VerticalLayout {
+                        width: cells.visible-width - Theme.scrollbar-gutter;
+                        HorizontalLayout {
+                            min-height: 28px;
+                            padding-left: Theme.space-medium;
+                            padding-right: Theme.space-medium;
+                            spacing: Theme.space-medium;
+                            accessible-role: list-item;
+                            accessible-label: cell.address + " · " + @tr("Local value") + " " + cell.original + " · " + @tr("Sent value") + " " + (cell.excluded ? @tr("Excluded") : cell.value);
+                            Text { width: 52px; text: cell.address; font-family: Theme.font-mono; font-size: Theme.font-small; color: Theme.text-muted; vertical-alignment: center; accessible-role: none; }
+                            Text { text: cell.original; color: Theme.text-muted; wrap: char-wrap; vertical-alignment: center; min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; accessible-role: none; }
+                            Text { text: cell.excluded ? @tr("Excluded") : cell.value; color: cell.excluded ? Theme.text-subtle : Theme.text; wrap: char-wrap; vertical-alignment: center; min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; accessible-role: none; }
+                        }
+                        Divider {}
+                    }
+                }
+                if root.has-preview && root.view.merges != "": Text { text: root.view.merges; font-size: Theme.font-small; color: Theme.text-muted; overflow: elide; }
+                if root.has-preview && root.view.omitted-merges != "": Text { text: root.view.omitted-merges; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+                if root.has-preview: Text { text: root.view.omitted; font-size: Theme.font-small; color: Theme.text-muted; wrap: word-wrap; }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-medium;
+        if root.view.pending || root.view.cancelled || root.view.checking-connection: StatusBanner {
+            message: root.view.pending ? (root.view.activity == "" ? Labels.chat-request-waiting : root.view.activity)
+                : root.view.checking-connection ? root.view.activity : Labels.chat-request-cancelled;
+            horizontal-stretch: 1;
+        }
+        if root.view.active && root.view.connected && root.view.result == "": Text {
+            text: @tr("Using ChatGPT plan") + " · " + root.view.model-name;
+            font-size: Theme.font-small;
+            color: Theme.text-muted; overflow: elide; min-width: 0px; horizontal-stretch: 1; vertical-alignment: center;
+        }
+        if root.view.active && root.view.connected && root.view.result == "": ActionButton { text: @tr("Manage usage"); variant: ButtonVariant.subtle; clicked => { root.chatgpt-action(ChatCommand.manage-usage, 0); } }
+        if root.view.active && !root.view.pending && !root.view.checking-connection && !root.view.connected && root.view.result == "": Text {
+            text: root.view.usage-limited ? @tr("ChatGPT usage limit reached.") : root.view.check-models ? @tr("Check which models your plan can use.") : @tr("Connect ChatGPT before sending.");
+            font-size: Theme.font-small;
+            color: Theme.text-muted; wrap: word-wrap; vertical-alignment: center; min-width: 0px; horizontal-stretch: 1;
+        }
+        if root.view.active && !root.view.pending && root.view.usage-limited && root.view.result == "": ActionButton { text: @tr("Manage usage"); variant: ButtonVariant.subtle; clicked => { root.chatgpt-action(ChatCommand.manage-usage, 0); } }
+        if root.view.active && !root.view.pending && !root.view.usage-limited && root.view.check-models && root.view.result == "": ActionButton { text: @tr("Check available models"); variant: ButtonVariant.subtle; enabled: !root.view.checking-connection; clicked => { root.chatgpt-action(ChatCommand.models, 0); } }
+        if root.view.active && !root.view.pending && !root.view.usage-limited && !root.view.check-models && !root.view.connected && root.view.result == "": ActionButton { text: @tr("AI connections"); variant: ButtonVariant.subtle; enabled: !root.view.checking-connection; clicked => { root.action(ScopeCommand.connect, 0); } }
+        if root.view.active && root.view.result == "": ActionButton { text: @tr("Send to ChatGPT"); primary: true; enabled: root.view.can-send; clicked => { root.action(ScopeCommand.send, 0); } }
+        if root.view.result != "": ActionButton { text: @tr("Open review draft"); primary: true; clicked => { root.action(ScopeCommand.open-draft, 0); } }
+    }
+}
