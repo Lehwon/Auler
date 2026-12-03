@@ -1,71 +1,200 @@
-# Auler (아울러)
+<div align="center">
 
-학과 사무실 조교가 강의실 정보와 편성 제약을 반영해 학기 시간표 초안을 만들고, 검토한 결과를 여러 양식으로 내보내는 Windows 11용 경량 로컬 프로그램입니다.
+<img src="app/ui/assets/auler-logo.svg" width="72" height="72" alt="Auler logo" />
 
-> 개발 중입니다. 로컬 작업공간에서 표준 XLSX 가져오기, 수동·자동 편성, 검토와 확정을 거쳐 PDF·Excel·인계 파일을 만들 수 있습니다.
+# Auler
 
-[Windows 설치 안내 / Windows installation guide](docs/install.md)
+**Lightweight, local-first semester timetable planner for university department offices.**
 
-[업무 사용 안내 / User guide](docs/user-guide.md)
+**English** | [한국어](README.ko.md)
 
-[MCP 연결 예제 / MCP walkthrough](docs/mcp.md)
+[![Platform: Windows 11 x64](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D4?style=flat-square)](#download--install)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2EA44F?style=flat-square)](LICENSE)
+[![Offline: Local-First](https://img.shields.io/badge/Offline-Local--First-4B5563?style=flat-square)](#why-auler)
+[![Languages: EN / KO](https://img.shields.io/badge/Languages-English%20%7C%20%ED%95%9C%EA%B5%AD%EC%96%B4-6366F1?style=flat-square)](README.ko.md)
 
-[기여 안내 / Contributing](CONTRIBUTING.md)
+[Why Auler](#why-auler) · [Key Features](#key-features) · [Download & Install](#download--install) · [Quick Start](#quick-start) · [Optional AI](#optional-ai-assistance) · [Documentation](#documentation) · [Build from Source](#build-from-source)
 
-## 목표
+</div>
 
-- 로그인 없이 로컬에서 편성, 저장, 출력
-- 표준 XLSX 가져오기, 내장 ChatGPT, 외부 에이전트(MCP) 세 입력 경로와 공통 검토함. AI가 제안하고 조교가 승인하며 편성 엔진이 검증한다.
-- 필수·선호 제약, 잠금과 재편성, 확정본 버전 관리
-- A4 PDF, XLSX, 학교 제출 양식 출력
-- 한국어·영어
-- 낮은 메모리 사용량: 브라우저 엔진 없는 네이티브 UI (Rust + [Slint](https://slint.dev))
+<p align="center">
+  <img src="docs/images/en-timetable.png" alt="Auler weekly timetable workbench showing Monday to Friday schedule grid, unassigned classes with conflict reasons, lock toggles, and candidate room alternatives" width="100%">
+  <br>
+  <em>Weekly timetable workbench — inspect conflicts, lock confirmed classes, run local auto-scheduling, and compare verified room alternatives side by side.</em>
+</p>
 
-## 개발 환경
+---
 
-- Windows 11
-- Visual Studio Build Tools (C++ 워크로드, Windows SDK)
-- Rust stable (`rust-toolchain.toml`)
+## Why Auler
+
+Planning a department's semester timetable usually means juggling spreadsheets, professor availability emails, shared classrooms, lab PC counts, and repeated manual edits right up to registration.
+
+**Auler** is a desktop application built specifically for university department offices and academic coordinators:
+
+- **Offline & No Sign-In Required** — Draft, validate, auto-schedule, and export completely offline on your PC. No cloud account, no server setup, and no mandatory login.
+- **One File per Department (`.auler`)** — Courses, sections, rooms, equipment, constraints, drafts, and finalized versions live inside a single local workspace file that you control and can back up anytime.
+- **Built-In Conflict Prevention & Clean Handover** — Catch overlapping instructors, seats, lab equipment shortages, breaks, and unconfirmed shared rooms before publishing. Lock read-only final versions and export print-ready PDFs, Excel workbooks, school submission CSVs, or handover JSON.
+- **Fast & Lightweight Native Desktop App** — Built with Rust and [Slint](https://slint.dev) using a software renderer with no bundled browser engine (~21 MB private memory measured in release timetable view), so it runs smoothly on everyday office PCs.
+- **Bilingual (English & Korean)** — Switch the interface language anytime from the top bar, and choose English or Korean when installing or exporting timetables.
+
+---
+
+## Key Features
+
+### 1. Start Immediately — Local Workspace, Sample Data, or Backup
+
+Open Auler and get straight to work without creating an account. Create a new `.auler` file for your department, reopen a saved workspace, explore a built-in fictional sample department (42 sections, 28 instructors, 12 rooms), or restore a verified `.auler-backup`.
+
+<p align="center">
+  <img src="docs/images/en-start.png" alt="Auler start screen with New workspace, Open existing workspace, Open sample department, Restore backup, and optional AI connections" width="88%">
+</p>
+
+### 2. Structured Catalogs & Safe Excel Import
+
+Manage courses, sections, split meetings (such as `2+1` with per-meeting instructor, room type, and equipment overrides), instructors, student groups, rooms, equipment, and custom period tables directly in **Data**, or import from the standard XLSX template ([English](templates/auler-standard-v1.en.xlsx) / [Korean](templates/auler-standard-v1.ko.xlsx)).
+
+Every import passes through **Review values**, displaying exact workbook coordinates (`file · sheet · row · cell`) next to the converted values. Only selected valid rows are applied, and existing workspace records absent from the spreadsheet are never silently removed.
+
+<p align="center">
+  <img src="docs/images/en-import-review.png" alt="Auler Excel import review screen comparing original workbook cells on the right with converted draft rows on the left" width="88%">
+</p>
+
+### 3. Constraints, Local Auto-Scheduling & Interactive Workbench
+
+- **Hard, Soft & Pending Constraints** — Separate non-negotiable **Hard constraints** from weighted **Soft constraints** (`1–10`), and hold vague requests as **Pending confirmation** until verified. Record per-semester external schedule check dates for shared classrooms.
+- **Manual & Keyboard Editing** — Drag cards onto the weekly grid or navigate with `Tab` to place meetings. The **Details** panel immediately explains seat counts, equipment availability, hard-constraint checks, and ranked **Alternatives**.
+- **Lock & Auto-Schedule** — Lock already-confirmed placements, then run **Auto schedule** or **Reschedule** locally on your PC. Review the move summary, remaining unassigned meetings, and preserved locks before clicking **Apply to draft**.
+
+### 4. Finalization, Multi-Format Export & Account-Protected Backups
+
+- **Read-Only Finalized Versions** — Run **Validate & finalize** to resolve hard conflicts and acknowledge any preference warnings before locking a finalized version. Need a late change? Open a **correction draft** without overwriting history.
+- **Flexible Outputs (`Export & Handover`)**:
+  - **A4 PDF** — Print-ready weekly grids or lists (landscape/portrait, Korean or English) with built-in page preview.
+  - **Excel (`.xlsx`)** — Clean timetable workbooks by year, instructor, room, or all sections.
+  - **School Submission CSV** — Customizable column order, day/period codes, headers, and UTF-8 or CP949 encoding via a JSON profile ([guide](docs/school-submission.md)).
+  - **Handover JSON** — Share the finalized timetable, catalog data, and approved constraints with the next coordinator while automatically excluding private notes, raw request memos, and tokens.
+- **Verified Backup & Restore** — Save a full `.auler-backup` restricted to your Windows account. Restoring always writes to a new `.auler` path and checks database integrity and record counts before opening.
+
+---
+
+## Download & Install
+
+### System Requirements
+
+- **OS:** Windows 11 (64-bit / x64)
+- **Permissions:** Installs for the current Windows user — **no administrator privileges required**
+- **Network:** Works completely offline after download (internet is only needed if you opt in to ChatGPT)
+
+### Install on Windows 11
+
+1. Download the Windows installer `auler_<version>_x64-setup.exe` (for example, `auler_0.4.6_x64-setup.exe`) and its matching `.sha256` file from **[GitHub Releases](https://github.com/Lehwon/Auler/releases)**.
+2. *(Recommended)* Verify the download checksum in PowerShell from your download folder:
+
+   ```powershell
+   Get-FileHash .\auler_*_x64-setup.exe -Algorithm SHA256
+   ```
+
+   Compare the output hash and filename against the `.sha256` file (letter case does not matter).
+
+   > **Note:** Pre-release installers are unsigned, so Windows may show a publisher confirmation prompt when opening the installer.
+
+3. Run the installer, select **English** or **Korean**, and complete setup.
+4. Launch **Auler** from the Start menu.
+
+The installer places `auler.exe`, the optional `auler-mcp.exe` bridge, documentation (`GUIDE.md`, `INSTALL.md`, `MCP.md`), and ready-to-use Excel/CSV templates in `%LOCALAPPDATA%\Auler\` (with templates under `%LOCALAPPDATA%\Auler\templates`).
+
+- **Updating:** Save your work, close Auler, and run the newer installer. Reopen your `.auler` file afterward.
+- **Uninstalling:** Go to Windows **Settings → Apps → Installed apps → Auler → Uninstall**. Your saved `.auler` workspaces and `.auler-backup` files remain safely on disk.
+
+See the [Installation Guide](docs/install.md#english) for full details and installer build instructions.
+
+---
+
+## Quick Start
+
+Follow these five steps to build and export a semester timetable:
+
+1. **Create or open a department workspace**
+   Launch **Auler** and choose **Start without AI** (you can connect AI later if needed). Click **Open sample department** to explore a fictional Computer Science term right away, or choose **New workspace** to set your department name, academic year/term, teaching days, daily period grid, and `.auler` file location.
+2. **Prepare your catalog data**
+   Go to **Data → Import → Save standard template** (or copy `auler-standard-v1.en.xlsx` from `%LOCALAPPDATA%\Auler\templates`), fill in courses, sections, instructors, rooms, and equipment, and open the file with **Choose XLSX file**. Check every row in **Review values** and click **Apply selected**. *(Tip: enter section codes like `01` as text in Excel to preserve leading zeros.)*
+3. **Register required & preferred conditions**
+   Open **Constraints** to add instructor, room, section, or student-group time restrictions as **Hard** or **Soft** constraints, confirm any **Pending** requests, and record external schedule check dates for shared rooms under **Data → Rooms & equipment**.
+4. **Auto-schedule & fine-tune on the timetable**
+   Switch to **Timetable**. Turn on **Lock** for classes whose time and room are fixed, click **Auto schedule** (or **Reschedule**), inspect the proposed changes, and click **Apply to draft**. Fine-tune individual meetings by dragging cards or selecting a slot in **Details** using the verified **Alternatives** list.
+5. **Validate, finalize & export**
+   Review any imported or AI-proposed drafts in **Review**, then click **Validate & finalize** to resolve required checks and create a read-only finalized version. Open **Export & Handover** to generate A4 PDFs, Excel files, school submission CSVs, or handover JSON—and save a `.auler-backup` under **Export & Handover → Backup & Restore**.
+
+For a complete walkthrough, see the [User Guide](docs/user-guide.md#english).
+
+---
+
+## Optional AI Assistance
+
+AI in Auler is **strictly optional** and designed around one rule: **AI proposes, a person approves, and the local scheduling engine validates.** External AI services can never directly modify or finalize a timetable.
+
+<p align="center">
+  <img src="docs/images/en-ai-preview.png" alt="Auler Confirm data to send screen showing cell range selection, column include and alias checkboxes, and local versus sent values preview" width="88%">
+  <br>
+  <em>Pre-send privacy confirmation — inspect exact cells, exclude sensitive columns, replace names with aliases, and view the raw JSON before anything leaves your PC.</em>
+</p>
+
+- **Built-In ChatGPT (`Settings → AI connections`)**
+  Connect your own ChatGPT account to convert messy spreadsheets into review drafts, draft constraints from professor memos, explain placement conflicts, compare locally verified alternatives, or draft timetable notices and handover memos. Before sending workspace data, Auler opens **Confirm data to send** so you can narrow the cell range, exclude columns, replace identifying names with aliases (`Auler alias 1`, ...), automatically skip formulas/errors, and inspect the JSON payload. Credentials are stored in Windows Credential Manager, and workspace AI history can be turned off and cleared anytime.
+- **External AI Agents via Local MCP (`auler-mcp.exe`)**
+  Advanced users can connect local MCP clients such as **Claude Code** or **Codex** under the same Windows account via **Settings → AI connections → Open MCP settings**. You choose the exact semester and allowed categories (read reference data, validate converted input, submit review drafts). Every submission arrives in the **Review** inbox for manual approval. See the [MCP Setup Guide](docs/mcp.md#english).
+
+---
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [한국어 README](README.ko.md) | Korean overview, installation, and quick start |
+| [User Guide](docs/user-guide.md#english) | End-to-end semester workflow for department staff (EN / KO) |
+| [Installation Guide](docs/install.md#english) | Windows 11 installation, SHA-256 verification, updates & packaging (EN / KO) |
+| [School Submission CSV](docs/school-submission.md) | Configuring custom columns, day/period codes, and UTF-8 / CP949 CSV profiles |
+| [MCP Setup Guide](docs/mcp.md#english) | Connecting Claude Code or Codex to a local workspace (EN / KO) |
+| [Common Input Spec v1](docs/input-spec-v1.md) | `auler.input.v1` JSON schema & standard XLSX v1 format specification (KO) |
+| [Contributing](CONTRIBUTING.md) | Development environment, test suite, and contribution workflow (EN / KO) |
+| [Third-Party Licenses](THIRD-PARTY.md) | Complete list of open-source components and license notices |
+
+---
+
+## Build from Source
+
+**Prerequisites:** Windows 11 x64, Rust stable (pinned in `rust-toolchain.toml`), and Visual Studio Build Tools (C++ workload + Windows SDK).
 
 ```powershell
-cargo run -p auler                 # 디버그 실행
-cargo run -p auler-samples         # samples/와 templates/ 다시 만들기
-cargo run --release -p auler-cli -- samples/reference.json  # 가상 학과 검증과 자동 편성
-cargo build --release -p auler     # 릴리스 빌드
-cargo test --workspace             # 단위·UI·번역 테스트 (UI 스냅숏: target/tmp/ui-snapshots)
-./tools/measure-memory.ps1 -Exe target/release/auler.exe -Label idle   # 유휴 메모리
-./tools/measure-interaction.ps1    # 스크롤·끌기 중 CPU·FPS·메모리 (릴리스 빌드 필요)
+# Run the desktop app (debug)
+cargo run --locked -p auler
+
+# Build release binaries (GUI + local MCP bridge)
+cargo build --release --locked -p auler -p auler-mcp
+
+# Run the CLI validator & auto-scheduler on the fictional 42-section sample
+cargo run --release -p auler-cli -- samples/reference.json
+
+# Run unit, UI snapshot, and translation tests
+cargo test --workspace --locked
 ```
 
-저장소 구성: `app/`(화면), `crates/auler-domain`(도메인 모델, [공통 입력 규격 v1](docs/input-spec-v1.md)), `crates/auler-store`(작업공간, 변경 이력, 검토 초안, 확정본), `crates/auler-io`(표준 XLSX 가져오기, 확정본 출력), `crates/auler-engine`(배치 검증 및 자동 편성), `crates/auler-cli`(명령줄 검증 및 편성), `crates/auler-samples`(가상 데이터, 표준 XLSX 양식 생성), `samples/`(가상 학과 자료), `templates/`(표준 XLSX 양식).
+To build the Windows NSIS installer (`target/windows-installer/auler_<version>_x64-setup.exe` + `.sha256`):
 
-개발용 환경 변수: `AULER_LANG`(ko|en), `AULER_PAGE`(0~7) 시작 언어·화면 고정, `AULER_BENCH`(idle|scroll|drag) 벤치마크 실행 후 종료.
+```powershell
+cargo install cargo-packager --version 0.11.8 --locked --root target/tools/cargo-packager
+./tools/package-windows.ps1
+```
 
-일반 실행에서는 작업공간을 만들거나 열 수 있다. 예제 학과는 가상 자료를 별도 파일에 저장한다. 기존 `.auler` 파일 경로를 인수로 주면 해당 작업공간의 학기 홈을 연다.
+**Repository layout:** `app/` (Slint desktop UI), `crates/auler-domain` (domain model & input validation), `crates/auler-store` (SQLite `.auler` workspace, drafts & final versions), `crates/auler-io` (XLSX import and PDF/XLSX/CSV/JSON export), `crates/auler-engine` (constraint checking & local solver), `crates/auler-mcp` (local MCP bridge), `crates/auler-cli` (command-line solver), `crates/auler-samples` (sample & template generator), `templates/`, and `samples/`.
 
-**출력·인계**에서 저장된 확정본을 선택해 A4 PDF 또는 Excel 시간표를 만든다. PDF 미리보기에서 쪽 배치를 확인하고, 저장한 PDF를 기본 PDF 앱에서 열어 인쇄할 수 있다. 인계 JSON은 시간표, 기준자료와 선택한 편성 조건을 담는다.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for code style, fixture regeneration, and testing details.
 
-**학교 제출**에서 JSON 양식으로 열 순서, 요일·교시 코드, 머리글과 UTF-8·CP949 인코딩을 지정해 CSV를 저장할 수 있다. [학교 제출 양식 안내](docs/school-submission.md)
+---
 
-**백업·복원**에서 작업공간 전체를 새 `.auler-backup` 파일에 저장할 수 있다. Windows에선 현재 계정에 파일 접근 권한을 부여한다. 복원할 때는 새 경로에 저장하고 무결성과 주요 건수를 확인한 후 복원본을 열지 선택한다.
+## License
 
-`auler-cli`에 표준 XLSX 또는 공통 입력 문서 JSON 경로를 주면 검증 후 편성 초안과 미배정 사유를 출력한다. 기본 제한시간은 3초이며 `--time-limit-ms`로 바꿀 수 있다. `--json`은 자동화에서 읽을 수 있는 형식을 사용한다. 종료 코드는 성공 0, 입력·인자 오류 2, 전체 편성이 불가능함을 확인한 경우 3, 제한시간 안에 전체 시간표를 찾지 못한 경우 4, 취소 130이다.
-
-## English
-
-Auler is a lightweight, local-first Windows 11 app that helps university department office assistants draft a semester timetable from room data and scheduling constraints, review it, and export it in several formats. AI assistance (built-in ChatGPT or external agents via MCP) is optional: it proposes, a person approves, and the local scheduling engine validates. The UI is native (Rust + Slint) with no browser engine, to keep memory use low.
-
-Development builds support local workspaces, standard XLSX import, manual and automatic scheduling, review, and finalization. Choose a saved final version in **Export & Handover** to create a bilingual A4 PDF, an Excel timetable, or a JSON handover file.
-
-Use **School submission** to export a CSV with your school's column order, day and period codes, headers, and encoding. [School submission profiles](docs/school-submission.md)
-
-Use **Backup & Restore** to save a full workspace copy as a new `.auler-backup` file. On Windows the file grants access to the current account. Restore saves to a new path and checks database integrity and counts before you choose whether to open the copy.
-
-## 만든 사람·라이선스 / Author and license
-
-- 제작자 / Author: [Lehwon](https://github.com/Lehwon)
-- 기술 스택 / Tech stack: Rust, [Slint](https://slint.dev) (소프트웨어 렌더러), Win32 API ([windows-sys](https://github.com/microsoft/windows-rs))
-- 라이선스 / License: [MIT](LICENSE)
-- 사용한 오픈소스와 라이선스 / Third-party components: [THIRD-PARTY.md](THIRD-PARTY.md). Slint는 Royalty-free License 2.0으로 사용하며 앱의 정보 화면에 표시한다.
-
-앱의 **정보** 화면에서도 같은 내용을 볼 수 있다. / The same information is shown on the app's **About** page.
+- **Author:** [Lehwon](https://github.com/Lehwon)
+- **License:** [MIT License](LICENSE)
+- **Built with:** Rust, [Slint](https://slint.dev) (used under the Slint Royalty-free License 2.0, attributed on the app's **About** page), and Win32 API bindings ([windows-sys](https://github.com/microsoft/windows-rs)).
+- **Third-Party Notices:** See [THIRD-PARTY.md](THIRD-PARTY.md) (also available inside Auler under **About**).
