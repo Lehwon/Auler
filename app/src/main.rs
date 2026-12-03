@@ -6,6 +6,10 @@ use auler::{AppWindow, INITIAL_SIZE};
 use slint::ComponentHandle;
 
 fn main() -> Result<(), slint::PlatformError> {
+    #[cfg(windows)]
+    if std::env::var("AULER_BENCH").as_deref() == Ok("workflow") {
+        return bench::live::run(std::env::args_os().nth(1).map(std::path::PathBuf::from));
+    }
     let ui = AppWindow::new()?;
     let page = std::env::var("AULER_PAGE")
         .ok()

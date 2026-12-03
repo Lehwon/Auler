@@ -10,6 +10,9 @@
 //!
 //! 좌표는 내용 크기 1366×768 기준이다. 창이 다른 크기로 열리면 요약에 그 크기를 함께 적는다.
 
+#[cfg(windows)]
+pub mod live;
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
