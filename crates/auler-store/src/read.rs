@@ -98,6 +98,15 @@ pub(crate) fn placements(conn: &Connection, term_id: i64) -> Result<Vec<Placemen
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// 공통 강의실 자료에 요청한 학기의 외부 일정 확인만 포함한다.
+pub(crate) fn rooms_for_term(conn: &Connection, key: TermKey) -> Result<Vec<Room>> {
+    let mut rooms: Vec<Room> = bodies(conn, "SELECT body FROM rooms ORDER BY id", [])?;
+    for room in &mut rooms {
+        room.schedule_checks.retain(|check| check.term == key);
+    }
+    Ok(rooms)
+}
+
 /// 학기의 현재 초안 전체
 pub(crate) fn load_term(conn: &Connection, key: TermKey) -> Result<TermData> {
     let term = term_row(conn, key)?;
@@ -107,7 +116,7 @@ pub(crate) fn load_term(conn: &Connection, key: TermKey) -> Result<TermData> {
         instructors: bodies(conn, "SELECT body FROM instructors ORDER BY id", [])?,
         groups: bodies(conn, "SELECT body FROM student_groups ORDER BY id", [])?,
         equipment: bodies(conn, "SELECT body FROM equipment ORDER BY id", [])?,
-        rooms: bodies(conn, "SELECT body FROM rooms ORDER BY id", [])?,
+        rooms: rooms_for_term(conn, key)?,
         sections: bodies(
             conn,
             "SELECT body FROM sections WHERE term_id = ?1 ORDER BY id",

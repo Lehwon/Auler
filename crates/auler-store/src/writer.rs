@@ -715,7 +715,20 @@ fn put(conn: &Connection, term: &mut Option<TermRow>, record: &Record) -> Result
                     return Err(StoreError::Missing(RecordRef::Equipment(e.equipment)));
                 }
             }
-            let old = read::body(conn, "SELECT body FROM rooms WHERE id = ?1", [r.id.0])?;
+            let old: Option<Room> =
+                read::body(conn, "SELECT body FROM rooms WHERE id = ?1", [r.id.0])?;
+            let mut room = r.clone();
+            if let (Some(term), Some(previous)) = (term.as_ref(), &old) {
+                let key = term.setup.key;
+                room.schedule_checks.retain(|check| check.term == key);
+                room.schedule_checks.extend(
+                    previous
+                        .schedule_checks
+                        .iter()
+                        .filter(|check| check.term != key),
+                );
+                room.schedule_checks.sort_by_key(|check| check.term);
+            }
             ensure_unique(
                 conn,
                 "SELECT id FROM rooms WHERE building = ?1 AND number = ?2",
@@ -726,7 +739,7 @@ fn put(conn: &Connection, term: &mut Option<TermRow>, record: &Record) -> Result
             conn.execute(
                 "INSERT INTO rooms (id, building, number, body) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(id) DO UPDATE SET building = excluded.building, number = excluded.number, body = excluded.body",
-                params![r.id.0, r.key.building, r.key.number, json(r)?],
+                params![r.id.0, r.key.building, r.key.number, json(&room)?],
             )?;
             Ok(match old {
                 Some(old) => Op::Put(Record::Room(old)),
@@ -738,7 +751,7 @@ fn put(conn: &Connection, term: &mut Option<TermRow>, record: &Record) -> Result
             if !exists(conn, "courses", s.course.0)? {
                 return Err(StoreError::Missing(RecordRef::Course(s.course)));
             }
-            for id in &s.instructors {
+            for id in s.instructor_refs() {
                 if !exists(conn, "instructors", id.0)? {
                     return Err(StoreError::Missing(RecordRef::Instructor(*id)));
                 }
@@ -748,7 +761,7 @@ fn put(conn: &Connection, term: &mut Option<TermRow>, record: &Record) -> Result
                     return Err(StoreError::Missing(RecordRef::Group(g.group)));
                 }
             }
-            for e in &s.equipment {
+            for e in s.equipment_refs() {
                 if !exists(conn, "equipment", e.equipment.0)? {
                     return Err(StoreError::Missing(RecordRef::Equipment(e.equipment)));
                 }
@@ -761,6 +774,14 @@ fn put(conn: &Connection, term: &mut Option<TermRow>, record: &Record) -> Result
                 return Err(StoreError::Invalid(
                     "분할이 비었거나 하루 교시 수를 넘음".into(),
                 ));
+            }
+            let mut seen_parts = std::collections::BTreeSet::new();
+            if s.part_requirements.iter().any(|row| {
+                row.part == 0
+                    || usize::from(row.part) > s.split.len()
+                    || !seen_parts.insert(row.part)
+            }) {
+                return Err(StoreError::Invalid("분반의 회차 번호를 확인하세요".into()));
             }
             let old: Option<Section> = match section_term(conn, s.id)? {
                 Some(other) if other != t.id => {
@@ -880,7 +901,8 @@ fn remove(conn: &Connection, term: &mut Option<TermRow>, r: RecordRef) -> Result
             delete!("courses", Course, id.0)
         }
         RecordRef::Instructor(id) => {
-            let mut used = sections_using(&|s| s.instructors.contains(&id))?;
+            let mut used =
+                sections_using(&|s| s.instructor_refs().any(|reference| *reference == id))?;
             used.extend(targeting(conn, Target::Instructor(id))?);
             in_use(used)?;
             delete!("instructors", Instructor, id.0)
@@ -899,7 +921,7 @@ fn remove(conn: &Connection, term: &mut Option<TermRow>, r: RecordRef) -> Result
                 .map(|room| RecordRef::Room(room.id))
                 .collect();
             used.extend(sections_using(&|s| {
-                s.equipment.iter().any(|e| e.equipment == id)
+                s.equipment_refs().any(|e| e.equipment == id)
             })?);
             in_use(used)?;
             delete!("equipment", Equipment, id.0)
@@ -1130,22 +1152,29 @@ fn plan_import(
         let mut section = s.clone();
         section.id = SectionId(id);
         section.course = course;
-        section.instructors = s
-            .instructors
-            .iter()
-            .map(|t| {
-                instructors
-                    .get(t)
-                    .copied()
-                    .ok_or(StoreError::Missing(RecordRef::Instructor(*t)))
-            })
-            .collect::<Result<_>>()?;
+        for id in section.instructors.iter_mut().chain(
+            section
+                .part_requirements
+                .iter_mut()
+                .filter_map(|part| part.instructors.as_mut())
+                .flatten(),
+        ) {
+            *id = *instructors
+                .get(id)
+                .ok_or(StoreError::Missing(RecordRef::Instructor(*id)))?;
+        }
         for g in &mut section.groups {
             g.group = *groups
                 .get(&g.group)
                 .ok_or(StoreError::Missing(RecordRef::Group(g.group)))?;
         }
-        for e in &mut section.equipment {
+        for e in section.equipment.iter_mut().chain(
+            section
+                .part_requirements
+                .iter_mut()
+                .filter_map(|part| part.equipment.as_mut())
+                .flatten(),
+        ) {
             e.equipment = eq(e.equipment)?;
         }
         ops.push(Op::Put(Record::Section(section)));

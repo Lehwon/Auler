@@ -1,17 +1,24 @@
 //! Persistent import review. Only an explicit approval writes workspace data.
 
 use std::collections::HashSet;
+use std::sync::{
+    Arc, Weak,
+    atomic::{AtomicBool, Ordering},
+};
 
 use auler_domain::input::InputDocument;
-use auler_domain::model::{ConstraintStatus, TermKey};
+use auler_domain::model::{ConstraintStatus, TermData, TermKey, TermSeason};
 use auler_domain::resolve::{Issue, IssueKind, inspect};
 use auler_domain::review::ReviewBase;
+use auler_engine::Evaluator;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::read;
 use crate::writer::{Writer, now_ms, record_ops, validate_setup};
-use crate::{Applied, ChangeMeta, Op, Origin, Record, Result, StoreError, Workspace};
+use crate::{
+    Applied, ChangeMeta, Op, Origin, Record, Result, StoreError, Workspace, WorkspaceWriter,
+};
 
 pub use auler_domain::review::{Disposition, ReviewItem, ReviewValue};
 
@@ -155,6 +162,92 @@ pub struct ReviewOverview {
     #[serde(default)]
     pub kinds: Option<ReviewKinds>,
     status: ReviewStatus,
+}
+
+/// Revocable access to the review workflow for one existing term.
+#[derive(Clone)]
+pub struct ReviewAccess {
+    term: TermKey,
+    writer: Weak<WorkspaceWriter>,
+    active: Arc<AtomicBool>,
+}
+
+impl ReviewAccess {
+    pub fn term(&self) -> TermKey {
+        self.term
+    }
+
+    pub fn revoke(&self) {
+        self.active.store(false, Ordering::Release);
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active.load(Ordering::Acquire) && self.writer.strong_count() > 0
+    }
+
+    pub fn revision(&self) -> Result<u64> {
+        self.call(|writer, _| read::revision(&writer.conn))
+    }
+
+    pub fn snapshot(&self) -> Result<(u64, TermData)> {
+        self.call(|writer, term| {
+            Ok((
+                read::revision(&writer.conn)?,
+                read::load_term(&writer.conn, term)?,
+            ))
+        })
+    }
+
+    pub fn preview(&self, input: InputDocument) -> Result<ReviewDraft> {
+        self.check_target(&input)?;
+        self.call(move |writer, term| {
+            let revision = read::revision(&writer.conn)?;
+            let mut draft = new_draft(0, term, input, ChangeMeta::direct(""), revision);
+            revalidate(&writer.conn, &mut draft)?;
+            Ok(draft)
+        })
+    }
+
+    pub fn submit(
+        &self,
+        input: InputDocument,
+        actor: String,
+        request_id: String,
+        revision: u64,
+        summary: String,
+    ) -> Result<ReviewDraft> {
+        self.check_target(&input)?;
+        let meta = ChangeMeta::direct(summary)
+            .origin(Origin::Mcp)
+            .actor(actor)
+            .request(request_id)
+            .base(revision);
+        self.call(move |writer, term| writer.create_review(term, input, meta))
+    }
+
+    fn check_target(&self, input: &InputDocument) -> Result<()> {
+        if input.term.year != self.term.year
+            || TermSeason::parse(&input.term.season) != Some(self.term.season)
+        {
+            return Err(StoreError::ReviewUnavailable);
+        }
+        Ok(())
+    }
+
+    fn call<R: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&mut Writer, TermKey) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        let writer = self.writer.upgrade().ok_or(StoreError::ReviewUnavailable)?;
+        let active = Arc::clone(&self.active);
+        let term = self.term;
+        writer.call(move |writer| {
+            if !active.load(Ordering::Acquire) {
+                return Err(StoreError::ReviewUnavailable);
+            }
+            operation(writer, term)
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -322,6 +415,15 @@ impl ReviewDraft {
 }
 
 impl Workspace {
+    pub fn review_access(&self, term: TermKey) -> Result<ReviewAccess> {
+        read::term_row(&self.reader, term)?;
+        Ok(ReviewAccess {
+            term,
+            writer: Arc::downgrade(&self.writer),
+            active: Arc::new(AtomicBool::new(true)),
+        })
+    }
+
     pub fn create_review(
         &self,
         term: TermKey,
@@ -520,7 +622,7 @@ fn base(conn: &Connection, term: TermKey) -> Result<ReviewBase> {
         }),
         Err(StoreError::UnknownTerm(_)) => Ok(ReviewBase {
             equipment: read::bodies(conn, "SELECT body FROM equipment ORDER BY id", [])?,
-            rooms: read::bodies(conn, "SELECT body FROM rooms ORDER BY id", [])?,
+            rooms: read::rooms_for_term(conn, term)?,
             instructors: read::bodies(conn, "SELECT body FROM instructors ORDER BY id", [])?,
             groups: read::bodies(conn, "SELECT body FROM student_groups ORDER BY id", [])?,
             courses: read::bodies(conn, "SELECT body FROM courses ORDER BY id", [])?,
@@ -599,6 +701,7 @@ fn revalidate(conn: &Connection, draft: &mut ReviewDraft) -> Result<()> {
             .issues
             .extend(target_issue(draft.term, preview.term));
     }
+    check_chatgpt_placements(conn, draft, &mut preview.items)?;
     draft.issues = preview.issues;
     draft.items.retain(|row| row.decision.is_some());
     draft
@@ -612,6 +715,97 @@ fn revalidate(conn: &Connection, draft: &mut ReviewDraft) -> Result<()> {
         .items
         .sort_by_key(|row| row_order(row.active_path.as_deref().unwrap_or(&row.item.path)));
     Ok(())
+}
+
+fn check_chatgpt_placements(
+    conn: &Connection,
+    draft: &ReviewDraft,
+    rows: &mut [ReviewItem],
+) -> Result<()> {
+    if draft.origin != Origin::ChatGpt
+        || !rows
+            .iter()
+            .any(|row| matches!(row.after, Some(ReviewValue::Placement(_))))
+    {
+        return Ok(());
+    }
+    let mut data = read::load_term(conn, draft.term)?;
+    let mut board = data.placements.clone();
+    // A draft can introduce a meeting, its room, and the rules that apply to it.
+    // Keep the saved placements in `data` so the evaluator still sees existing locks.
+    for row in rows
+        .iter()
+        .filter(|row| matches!(row.disposition(), Disposition::New | Disposition::Update))
+    {
+        match &row.after {
+            Some(ReviewValue::Equipment(item)) => {
+                upsert_candidate(&mut data.equipment, item, |item| item.id)
+            }
+            Some(ReviewValue::Room(item)) => {
+                upsert_candidate(&mut data.rooms, item, |item| item.id)
+            }
+            Some(ReviewValue::Section(item)) => {
+                upsert_candidate(&mut data.sections, item, |item| item.id)
+            }
+            Some(ReviewValue::Constraint(item)) => {
+                upsert_candidate(&mut data.constraints, item, |item| item.id)
+            }
+            Some(ReviewValue::Placement(item)) => {
+                upsert_candidate(&mut board, item, |item| item.meeting)
+            }
+            _ => {}
+        }
+    }
+    let evaluator = Evaluator::new(&data);
+    for row in rows {
+        if matches!(row.disposition(), Disposition::New | Disposition::Update)
+            && let Some(ReviewValue::Placement(placement)) = &row.after
+            && !evaluator.evaluate(placement, &board).can_assign()
+        {
+            row.issues.push(Issue {
+                path: row.path.clone(),
+                kind: IssueKind::ExistingScheduleConflict,
+                source: row.source.clone(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn upsert_candidate<T: Clone, K: Eq>(records: &mut Vec<T>, item: &T, key: impl Fn(&T) -> K) {
+    let id = key(item);
+    if let Some(record) = records.iter_mut().find(|record| key(record) == id) {
+        record.clone_from(item);
+    } else {
+        records.push(item.clone());
+    }
+}
+
+fn new_draft(
+    id: i64,
+    term: TermKey,
+    document: InputDocument,
+    meta: ChangeMeta,
+    revision: u64,
+) -> ReviewDraft {
+    ReviewDraft {
+        id,
+        term,
+        origin: meta.origin,
+        submitted_by: meta.actor,
+        summary: meta.summary,
+        submitted_at_ms: now_ms(),
+        submission_id: meta.request_id,
+        submitted_revision: revision,
+        base_revision: revision,
+        term_finalized: false,
+        setup_required: false,
+        version: 0,
+        document,
+        issues: Vec::new(),
+        items: Vec::new(),
+        closure: None,
+    }
 }
 
 const COLLECTIONS: &[&str] = &[
@@ -761,7 +955,13 @@ impl Writer {
             ).optional()?
         {
             let draft: ReviewDraft = serde_json::from_str(&draft)?;
-            if draft.term != term || draft.submitted_by != meta.actor || original != submission {
+            if draft.term != term
+                || draft.submitted_by != meta.actor
+                || original != submission
+                || (meta.origin == Origin::Mcp
+                    && (draft.summary != meta.summary
+                        || meta.base_revision.is_some_and(|revision| revision != draft.submitted_revision)))
+            {
                 return Err(StoreError::ReviewRequestConflict);
             }
             return Ok(draft);
@@ -779,24 +979,7 @@ impl Writer {
             "INSERT INTO review_drafts (origin, request_id, submission, body) VALUES (?1, ?2, ?3, '')",
             params![meta.origin.as_str(), meta.request_id, submission],
         )?;
-        let mut draft = ReviewDraft {
-            id: tx.last_insert_rowid(),
-            term,
-            origin: meta.origin,
-            submitted_by: meta.actor,
-            summary: meta.summary,
-            submitted_at_ms: now_ms(),
-            submission_id: meta.request_id,
-            submitted_revision: revision,
-            base_revision: revision,
-            term_finalized: false,
-            setup_required: false,
-            version: 0,
-            document: input,
-            issues: Vec::new(),
-            items: Vec::new(),
-            closure: None,
-        };
+        let mut draft = new_draft(tx.last_insert_rowid(), term, input, meta, revision);
         revalidate(&tx, &mut draft)?;
         save(&tx, &mut draft)?;
         tx.commit()?;
@@ -856,12 +1039,13 @@ impl Writer {
                 reason: SelectionReason::MissingSetup,
             }]));
         }
-        let preview = inspect(
+        let mut preview = inspect(
             &draft.document,
             &snapshot,
             id_base(&tx, &draft.document)?,
             Some(&selected),
         )?;
+        check_chatgpt_placements(&tx, &draft, &mut preview.items)?;
         let mut ops = Vec::with_capacity(selected.len());
         let mut rejected = Vec::new();
         for candidate in preview.items {

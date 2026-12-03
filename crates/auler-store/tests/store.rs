@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use auler_domain::input::{CodeValue, InputDocument, UnresolvedInput};
+use auler_domain::input::{
+    CodeValue, InputDocument, PlacementInput, RoomRefInput, UnresolvedInput,
+};
 use auler_domain::model::*;
 use auler_domain::resolve::resolve;
 use auler_domain::time::Weekday;
@@ -46,6 +48,187 @@ fn seeded(name: &str) -> (TempPath, Workspace, TermKey) {
     ws.import_term(data, ChangeMeta::direct("예제 학과 넣기"))
         .unwrap();
     (path, ws, key)
+}
+
+#[test]
+fn chatgpt_placement_review_rechecks_the_current_room_after_refresh() {
+    let (_path, ws, term) = seeded("chatgpt-placement");
+    let data = ws.load_term(term).unwrap();
+    let evaluator = auler_engine::Evaluator::new(&data);
+    let meeting = data.meetings().next().unwrap();
+    let candidate = data
+        .setup
+        .days
+        .iter()
+        .flat_map(|&day| {
+            let rooms = &data.rooms;
+            (0..data.setup.periods.len()).flat_map(move |start| {
+                rooms.iter().map(move |room| Placement {
+                    meeting,
+                    day,
+                    start: start as u8,
+                    room: Some(room.id),
+                    locked: false,
+                })
+            })
+        })
+        .find(|position| evaluator.evaluate(position, &data.placements).can_assign())
+        .unwrap();
+    let section = data.section(meeting.section).unwrap();
+    let course = data.course(section.course).unwrap();
+    let mut room = data.room(candidate.room.unwrap()).unwrap().clone();
+    let mut input = InputDocument::new(term.year, term.season.code());
+    input.placements.push(PlacementInput {
+        course: CodeValue::text(course.code.as_str()),
+        section: CodeValue::text(section.code.as_str()),
+        part: Some(meeting.part + 1),
+        day: candidate.day.code().into(),
+        start_period: CodeValue::text(
+            &data
+                .setup
+                .periods
+                .get(usize::from(candidate.start))
+                .unwrap()
+                .label,
+        ),
+        room: Some(RoomRefInput {
+            building: Some(room.key.building.clone()),
+            number: Some(CodeValue::text(room.key.number.as_str())),
+            text: None,
+        }),
+        locked: false,
+        source: None,
+    });
+    let draft = ws
+        .create_review(
+            term,
+            input,
+            ChangeMeta::direct("Synthetic alternative").origin(Origin::ChatGpt),
+        )
+        .unwrap();
+    assert_eq!(draft.items[0].item.disposition(), Disposition::New);
+    room.available_seats = 0;
+    ws.apply(
+        Some(term),
+        vec![Op::Put(Record::Room(room))],
+        ChangeMeta::direct("Reduced seats"),
+    )
+    .unwrap();
+    let refreshed = ws.refresh_review(draft.id, draft.version, None).unwrap();
+    assert_eq!(refreshed.items[0].item.disposition(), Disposition::Error);
+    assert!(
+        refreshed.items[0]
+            .item
+            .issues
+            .iter()
+            .any(|issue| issue.kind == auler_domain::resolve::IssueKind::ExistingScheduleConflict)
+    );
+    assert!(
+        ws.approve_review(
+            refreshed.id,
+            refreshed.version,
+            vec!["placements[0]".into()],
+            "local".into(),
+            "blocked".into()
+        )
+        .is_err()
+    );
+    assert_eq!(ws.load_term(term).unwrap().placements, data.placements);
+}
+
+#[test]
+fn shared_room_confirmation_belongs_to_its_term_across_copy_undo_and_reopen() {
+    let (path, ws, first) = seeded("room-confirmations");
+    let second = TermKey {
+        season: TermSeason::Second,
+        ..first
+    };
+    let confirmed = ws
+        .load_term(first)
+        .unwrap()
+        .rooms
+        .into_iter()
+        .find(|room| room.shared && !room.needs_external_check(first))
+        .unwrap();
+    let saved = ws
+        .finalize(
+            first,
+            ws.revision().unwrap(),
+            ChangeMeta::direct("1학기 확정"),
+        )
+        .unwrap();
+    let first_snapshot = ws.load_finalized(first, saved.version).unwrap();
+    ws.copy_term(first, second, ChangeMeta::direct("새 학기"))
+        .unwrap();
+    let mut room = ws
+        .load_term(second)
+        .unwrap()
+        .room(confirmed.id)
+        .unwrap()
+        .clone();
+    assert!(room.needs_external_check(second));
+    let date = auler_domain::time::Date::parse("2027-08-10").unwrap();
+    room.schedule_checks
+        .push(RoomScheduleCheck { term: second, date });
+    ws.apply(
+        Some(second),
+        vec![Op::Put(Record::Room(room))],
+        ChangeMeta::direct("2학기 시설팀 확인"),
+    )
+    .unwrap();
+    ws.undo().unwrap();
+    assert!(
+        ws.load_term(second)
+            .unwrap()
+            .room(confirmed.id)
+            .unwrap()
+            .needs_external_check(second)
+    );
+    ws.redo().unwrap();
+    drop(ws);
+    let ws = Workspace::open(&path.0).unwrap();
+    assert_eq!(
+        ws.load_term(second)
+            .unwrap()
+            .room(confirmed.id)
+            .unwrap()
+            .checked_on(second),
+        Some(date)
+    );
+    assert_eq!(
+        ws.load_term(first).unwrap().room(confirmed.id).unwrap(),
+        &confirmed
+    );
+    assert_eq!(
+        ws.load_finalized(first, saved.version).unwrap(),
+        first_snapshot
+    );
+}
+
+#[test]
+fn version_two_dated_shared_room_preserves_the_date_without_confirming_a_term() {
+    let (path, ws, term) = seeded("legacy-room-date");
+    let data = ws.load_term(term).unwrap();
+    let room = data
+        .rooms
+        .iter()
+        .find(|room| room.shared && room.checked_on(term).is_some())
+        .unwrap();
+    let date = room.checked_on(term).unwrap();
+    drop(ws);
+    {
+        let connection = rusqlite::Connection::open(&path.0).unwrap();
+        connection.execute(
+            "UPDATE rooms SET body=json_set(json_remove(body, '$.schedule_checks'), '$.schedule_checked', ?1) WHERE id=?2",
+            rusqlite::params![date.to_string(), room.id.0],
+        ).unwrap();
+        connection.pragma_update(None, "user_version", 2).unwrap();
+    }
+    let ws = Workspace::open(&path.0).unwrap();
+    let migrated = ws.load_term(term).unwrap();
+    let room = migrated.room(room.id).unwrap();
+    assert_eq!(room.schedule_checked, Some(date));
+    assert!(room.needs_external_check(term));
 }
 
 #[test]

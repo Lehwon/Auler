@@ -125,6 +125,9 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (draft_id, request_id)
     );
     ",
+    // 학기별 공용실 확인과 회차별 요건을 모르는 이전 앱이 본문을 덮어쓰지 않도록 한다.
+    "UPDATE rooms SET body = json_set(body, '$.schedule_checks', json('[]'))
+     WHERE json_type(body, '$.schedule_checked') = 'text' AND json_type(body, '$.schedule_checks') IS NULL;",
 ];
 
 /// 이 앱이 아는 마지막 스키마 버전

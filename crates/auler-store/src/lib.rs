@@ -11,6 +11,7 @@
 //! - 확정본은 바꿀 수 없는 스냅숏이다. 확정은 기준 번호를 다시 확인하고 한 트랜잭션으로
 //!   저장한다. 확정 뒤 고치려면 수정용 초안을 연다.
 
+mod ai_history;
 mod backup;
 mod backup_permissions;
 mod error;
@@ -22,11 +23,13 @@ mod schema;
 mod writer;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use auler_domain::model::*;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
+pub use ai_history::{AI_HISTORY_LIMIT, AiHistory, AiHistoryEntry, AiResult, AiWork};
 pub use backup::{BackupSummary, VerifiedRestore};
 pub use error::{Result, StoreError};
 pub use finalize::FinalizationChecks;
@@ -213,9 +216,22 @@ pub struct FinalizedInfo {
 pub struct Workspace {
     path: PathBuf,
     reader: Connection,
-    writer: writer::WriterHandle,
-    // 연결을 모두 닫은 뒤 잠금을 푼다 (필드는 선언 순서대로 놓인다)
+    writer: Arc<WorkspaceWriter>,
+}
+
+struct WorkspaceWriter {
+    handle: writer::WriterHandle,
+    // A background review request holds the same lock until its writer call finishes.
     _lock: lock::WorkspaceLock,
+}
+
+impl WorkspaceWriter {
+    fn call<R: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&mut writer::Writer) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        self.handle.call(operation)
+    }
 }
 
 impl Workspace {
@@ -288,8 +304,10 @@ impl Workspace {
         Ok(Self {
             path: path.to_owned(),
             reader,
-            writer: writer::WriterHandle::spawn(w)?,
-            _lock: lock,
+            writer: Arc::new(WorkspaceWriter {
+                handle: writer::WriterHandle::spawn(w)?,
+                _lock: lock,
+            }),
         })
     }
 
