@@ -867,6 +867,7 @@ pub(crate) fn room_input(r: &RoomRow) -> RoomInput {
             .collect(),
         shared: r.shared,
         schedule_checked: r.schedule_checked.map(String::from),
+        schedule_term: r.schedule_checked.map(|_| "2027-1".into()),
         info_source: Some("시설팀 2027-1 강의실 현황".into()),
         source: None,
     }
@@ -874,6 +875,7 @@ pub(crate) fn room_input(r: &RoomRow) -> RoomInput {
 
 pub(crate) fn section_input(s: &Sec) -> SectionInput {
     SectionInput {
+        part_requirements: Vec::new(),
         course: s.course.into(),
         section: s.section.into(),
         instructors: s.instructors.iter().map(|c| instructor_ref(c)).collect(),

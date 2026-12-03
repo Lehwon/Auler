@@ -535,22 +535,24 @@ fn count_capacity(
         if let Some(status) = budget.stop() {
             return Err(status);
         }
-        let targets: BTreeSet<_> = section
-            .instructors
-            .iter()
-            .copied()
-            .map(RequiredResource::Instructor)
-            .chain(
-                section
-                    .groups
-                    .iter()
-                    .filter(|group| {
-                        group.required && data.setup.rules.required_course_overlap == Strength::Hard
-                    })
-                    .map(|group| RequiredResource::Group(group.group)),
-            )
-            .collect();
         for meeting in section.meetings() {
+            let targets: BTreeSet<_> = section
+                .requirements(meeting.part)
+                .instructors
+                .iter()
+                .copied()
+                .map(RequiredResource::Instructor)
+                .chain(
+                    section
+                        .groups
+                        .iter()
+                        .filter(|group| {
+                            group.required
+                                && data.setup.rules.required_course_overlap == Strength::Hard
+                        })
+                        .map(|group| RequiredResource::Group(group.group)),
+                )
+                .collect();
             let domain = candidates.get(&meeting).copied();
             let fixed = locked.get(&meeting).copied();
             if fixed.is_none() && domain.is_none_or(|domain| domain.choices.is_empty()) {

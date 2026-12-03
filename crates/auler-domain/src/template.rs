@@ -46,6 +46,8 @@ pub enum ColumnKind {
     Date,
     /// `;`로 구분한 코드 목록
     CodeList,
+    /// 장비 코드와 수량 쌍을 세미콜론으로 구분한다.
+    EquipmentList,
     /// `;`로 구분한 요일 목록
     DayList,
     /// 분할: `+`로 구분한 교시 수 (`2+1`)
@@ -157,7 +159,7 @@ pub const TARGET_KINDS: &[EnumValue] = &[
 
 /// 예/아니오 칸이 받는 값
 pub const TRUE_WORDS: &[&str] = &["예", "yes", "y", "true", "o"];
-pub const FALSE_WORDS: &[&str] = &["아니오", "no", "n", "false", "x"];
+pub const FALSE_WORDS: &[&str] = &["아니오", "아니요", "no", "n", "false", "x"];
 
 use ColumnKind::*;
 
@@ -292,6 +294,14 @@ pub const SHEETS_V1: &[SheetSpec] = &[
                 "",
             ),
             col(
+                "schedule_term",
+                "일정 확인 대상 학기",
+                "Schedule checked for term",
+                false,
+                Text,
+                "",
+            ),
+            col(
                 "info_source",
                 "정보 출처",
                 "Source",
@@ -420,6 +430,48 @@ pub const SHEETS_V1: &[SheetSpec] = &[
                 "3",
             ),
             col("split", "분할", "Split", false, Split, "2+1"),
+        ],
+    },
+    SheetSpec {
+        key: "part_requirements",
+        ko: "회차별 수업 요건",
+        en: "Meeting requirements",
+        optional: true,
+        columns: &[
+            col("course", "학수번호", "Course code", true, Code, "CSE2010"),
+            col("section", "분반", "Section", true, Code, "01"),
+            col(
+                "part",
+                "주간 수업 회차",
+                "Weekly meeting",
+                true,
+                Integer,
+                "2",
+            ),
+            col(
+                "instructors",
+                "담당 교원 코드",
+                "Instructor codes",
+                false,
+                CodeList,
+                "P01;P02",
+            ),
+            col(
+                "room_kind",
+                "강의실 유형",
+                "Room type",
+                false,
+                Enum(ROOM_KINDS),
+                "실습실",
+            ),
+            col(
+                "equipment",
+                "필요 장비와 수량",
+                "Equipment and quantity",
+                false,
+                EquipmentList,
+                "PC 1",
+            ),
         ],
     },
     SheetSpec {
@@ -589,6 +641,15 @@ mod tests {
                     Time => ClockTime::parse(e).is_some(),
                     Date => Date::parse(e).is_some(),
                     CodeList => e.split(LIST_SEPARATOR).all(|p| normalize_code(p).is_ok()),
+                    EquipmentList => e.split(LIST_SEPARATOR).all(|entry| {
+                        entry
+                            .trim()
+                            .rsplit_once(char::is_whitespace)
+                            .is_some_and(|(code, n)| {
+                                normalize_code(code).is_ok()
+                                    && n.parse::<u32>().is_ok_and(|n| n > 0)
+                            })
+                    }),
                     DayList => e.split(LIST_SEPARATOR).all(|p| Weekday::parse(p).is_some()),
                     Split => e.split('+').all(|p| p.trim().parse::<u8>().is_ok()),
                     Enum(values) => values.iter().any(|v| v.matches(e)),

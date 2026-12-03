@@ -64,7 +64,7 @@ fn reference_department_resolves_with_expected_shape() {
         .iter()
         .find(|r| r.key.to_string() == "본관 201")
         .unwrap();
-    assert!(main201.needs_external_check());
+    assert!(main201.needs_external_check(data.setup.key));
     let eng305 = data
         .rooms
         .iter()

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 
 use auler_domain::model::*;
-use auler_domain::time::{Break, Weekday};
+use auler_domain::time::Break;
 
 use crate::occupancy::{Occupancy, OccupancyError, active_on, occupancy};
 
@@ -346,7 +346,7 @@ impl<'a> Evaluator<'a> {
             return result;
         };
         result.pending_constraints.extend(
-            targets(section, candidate.room)
+            targets(section, candidate.meeting.part, candidate.room)
                 .filter_map(|target| self.pending.get(&target))
                 .flatten()
                 .copied(),
@@ -367,7 +367,7 @@ impl<'a> Evaluator<'a> {
         }
         match candidate.room {
             Some(id) => match self.rooms.get(&id) {
-                Some(room) => self.check_room(room, section, candidate.day, &mut result),
+                Some(room) => self.check_room(room, section, candidate, &mut result),
                 None => result.hard(Reason::UnknownRoom(id)),
             },
             None => result.hard(Reason::RoomRequired),
@@ -481,8 +481,16 @@ impl<'a> Evaluator<'a> {
         }
     }
 
-    fn check_room(&self, room: &Room, section: &Section, day: Weekday, result: &mut Evaluation) {
-        if let Some(required) = section.room_kind
+    fn check_room(
+        &self,
+        room: &Room,
+        section: &Section,
+        candidate: &Placement,
+        result: &mut Evaluation,
+    ) {
+        let day = candidate.day;
+        let requirements = section.requirements(candidate.meeting.part);
+        if let Some(required) = requirements.room_kind
             && required != room.kind
         {
             result.hard(Reason::WrongRoomKind {
@@ -496,14 +504,14 @@ impl<'a> Evaluator<'a> {
                 available: room.available_seats,
             });
         }
-        if room.needs_external_check() {
+        if room.needs_external_check(self.data.setup.key) {
             result.report(
                 Level::ExternalCheck,
                 Reason::ExternalRoomSchedule(room.id),
                 0,
             );
         }
-        for need in &section.equipment {
+        for need in requirements.equipment {
             let Some(kind) = self.equipment.get(&need.equipment) else {
                 result.hard(Reason::UnknownEquipment(need.equipment));
                 continue;
@@ -544,7 +552,7 @@ impl<'a> Evaluator<'a> {
         time: Occupancy,
         result: &mut Evaluation,
     ) {
-        for target in targets(section, candidate.room) {
+        for target in targets(section, candidate.meeting.part, candidate.room) {
             let Some(conditions) = self.conditions.get(&target) else {
                 continue;
             };
@@ -647,8 +655,16 @@ impl<'a> Evaluator<'a> {
                 0,
             )?;
         }
-        for &teacher in &first.section.instructors {
-            if second.section.instructors.contains(&teacher) {
+        let other_teachers = second
+            .section
+            .requirements(second.placement.meeting.part)
+            .instructors;
+        for &teacher in first
+            .section
+            .requirements(first.placement.meeting.part)
+            .instructors
+        {
+            if other_teachers.contains(&teacher) {
                 report(Level::Hard, conflict(Resource::Instructor(teacher)), 0)?;
             }
         }
@@ -681,9 +697,16 @@ pub(crate) struct Prepared<'a> {
     time: Occupancy,
 }
 
-fn targets(section: &Section, room: Option<RoomId>) -> impl Iterator<Item = Target> {
+fn targets(section: &Section, part: u8, room: Option<RoomId>) -> impl Iterator<Item = Target> {
     std::iter::once(Target::Section(section.id))
-        .chain(section.instructors.iter().copied().map(Target::Instructor))
+        .chain(
+            section
+                .requirements(part)
+                .instructors
+                .iter()
+                .copied()
+                .map(Target::Instructor),
+        )
         .chain(
             section
                 .groups

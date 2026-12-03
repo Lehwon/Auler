@@ -108,6 +108,7 @@ fn rooms(rng: &mut Rng) -> Vec<RoomInput> {
             equipment,
             shared: false,
             schedule_checked: None,
+            schedule_term: None,
             info_source: None,
             source: None,
         });
@@ -252,6 +253,7 @@ pub fn stress() -> InputDocument {
                 Vec::new()
             };
             doc.sections.push(SectionInput {
+                part_requirements: Vec::new(),
                 course: code.as_str().into(),
                 section: format!("{:02}", k + 1).into(),
                 instructors: vec![instructor_ref(&format!("S{:03}", teacher + 1))],

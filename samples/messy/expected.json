@@ -233,6 +233,7 @@
       ],
       "shared": true,
       "schedule_checked": "2027-02-20",
+      "schedule_term": "2027-1",
       "info_source": "강의실 현황(시설팀).xlsx",
       "source": {
         "file": "강의실 현황(시설팀).xlsx",
@@ -1743,7 +1744,7 @@
       },
       "strength": "hard",
       "status": "confirmed",
-      "text": "공용 강의실. 월·수 1~3교시 교양 강의 (2/20 학사지원팀 확인)",
+      "text": "2027학년도 1학기 공용 강의실. 월·수 1~3교시 교양 강의 (2027-02-20 학사지원팀 확인)",
       "source": {
         "file": "강의실 현황(시설팀).xlsx",
         "sheet": "강의실",

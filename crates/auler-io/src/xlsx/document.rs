@@ -105,6 +105,7 @@ pub(super) fn assemble(mut sheets: Sheets) -> Result<InputDocument, ImportError>
         ("room_equipment", "rooms", "equipment"),
         ("section_groups", "sections", "groups"),
         ("section_equipment", "sections", "equipment"),
+        ("part_requirements", "sections", "part_requirements"),
     ] {
         let children = sheets.remove(sheet).unwrap_or_default();
         let records = out
@@ -188,6 +189,17 @@ pub(super) fn assemble(mut sheets: Sheets) -> Result<InputDocument, ImportError>
                 .expect("child array");
             let path = format!("{parent}[{idx}].{field}[{}]", children.len());
             register_locations(&row, &path, &mut locations);
+            if field == "part_requirements"
+                && let Some(Value::Array(codes)) = row.values.get_mut("instructors")
+            {
+                if codes.as_slice() == [Value::String("[]".to_owned())] {
+                    codes.clear();
+                } else {
+                    for code in codes {
+                        *code = json!({"code": code});
+                    }
+                }
+            }
             children.push(Value::Object(row.values));
         }
     }

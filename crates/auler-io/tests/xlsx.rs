@@ -200,6 +200,35 @@ fn example(korean: bool) -> Fixture {
     book
 }
 
+#[test]
+fn meeting_requirements_from_both_templates_keep_the_part_and_source_cell() {
+    for korean in [true, false] {
+        let mut workbook = example(korean);
+        workbook.row(
+            "part_requirements",
+            1,
+            &[
+                ("course", "CSE01"),
+                ("section", "01"),
+                ("part", "2"),
+                ("room_kind", "lab"),
+                ("equipment", "PC 2"),
+                ("instructors", "[]"),
+            ],
+        );
+        let input = workbook.import().unwrap();
+        let data = resolve(&input).unwrap();
+        assert_eq!(data.sections[0].requirements(0).instructors.len(), 1);
+        let part = data.sections[0].requirements(1);
+        assert!(part.instructors.is_empty());
+        assert_eq!(part.equipment[0].quantity, 2);
+        assert_eq!(
+            input.locations["sections[0].part_requirements[0].equipment"].row,
+            Some(2)
+        );
+    }
+}
+
 fn invalid(result: Result<InputDocument, ImportError>) -> Vec<Diagnostic> {
     match result.unwrap_err() {
         ImportError::Validation(diagnostics) => diagnostics,

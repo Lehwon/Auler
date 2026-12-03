@@ -207,16 +207,31 @@ pub struct Room {
     pub equipment: Vec<RoomEquipment>,
     /// 다른 학과와 함께 쓰는 공용실
     pub shared: bool,
-    /// 공용실 외부 일정을 마지막으로 확인한 날. 없으면 미확인이고, 빈 방으로 보지 않는다
+    /// 구형 자료에 남은 확인일. 어느 학기의 일정인지 알 수 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule_checked: Option<Date>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub schedule_checks: Vec<RoomScheduleCheck>,
     /// 강의실 정보의 출처 (예: 시설팀 2027-02 목록)
     pub info_source: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomScheduleCheck {
+    pub term: TermKey,
+    pub date: Date,
+}
+
 impl Room {
-    /// 공용실인데 외부 일정을 확인하지 않았으면 배정 전에 관리 부서 확인이 필요하다.
-    pub fn needs_external_check(&self) -> bool {
-        self.shared && self.schedule_checked.is_none()
+    pub fn checked_on(&self, term: TermKey) -> Option<Date> {
+        self.schedule_checks
+            .iter()
+            .find(|check| check.term == term)
+            .map(|check| check.date)
+    }
+
+    pub fn needs_external_check(&self, term: TermKey) -> bool {
+        self.shared && self.checked_on(term).is_none()
     }
 }
 
@@ -251,6 +266,24 @@ pub struct EquipmentNeed {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartRequirements {
+    /// 입력 자료와 같은 회차 번호(1부터).
+    pub part: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructors: Option<Vec<InstructorId>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_kind: Option<RoomKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<Vec<EquipmentNeed>>,
+}
+
+pub struct MeetingRequirements<'a> {
+    pub instructors: &'a [InstructorId],
+    pub room_kind: Option<RoomKind>,
+    pub equipment: &'a [EquipmentNeed],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Section {
     pub id: SectionId,
     pub course: CourseId,
@@ -263,10 +296,55 @@ pub struct Section {
     pub room_kind: Option<RoomKind>,
     /// 배치 단위별 연속 교시 수. 주당 3시간을 2시간과 1시간으로 나누면 `[2, 1]`
     pub split: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub part_requirements: Vec<PartRequirements>,
     pub equipment: Vec<EquipmentNeed>,
 }
 
 impl Section {
+    /// MeetingRef의 0 기반 회차를 받아 분반 기본값과 합친다.
+    pub fn requirements(&self, part: u8) -> MeetingRequirements<'_> {
+        let specific = self
+            .part_requirements
+            .iter()
+            .find(|row| Some(row.part) == part.checked_add(1));
+        MeetingRequirements {
+            instructors: specific
+                .and_then(|r| r.instructors.as_deref())
+                .unwrap_or(&self.instructors),
+            room_kind: specific.and_then(|r| r.room_kind).or(self.room_kind),
+            equipment: specific
+                .and_then(|r| r.equipment.as_deref())
+                .unwrap_or(&self.equipment),
+        }
+    }
+
+    /// 분반의 한 회차 이상을 실제로 담당하는 교원을 첫 수업 순서로 반환한다.
+    pub fn teaching_instructors(&self) -> impl Iterator<Item = &InstructorId> {
+        let mut seen = std::collections::HashSet::new();
+        self.meetings()
+            .flat_map(|meeting| self.requirements(meeting.part).instructors)
+            .filter(move |id| seen.insert(**id))
+    }
+
+    pub fn instructor_refs(&self) -> impl Iterator<Item = &InstructorId> {
+        self.instructors.iter().chain(
+            self.part_requirements
+                .iter()
+                .filter_map(|r| r.instructors.as_ref())
+                .flatten(),
+        )
+    }
+
+    pub fn equipment_refs(&self) -> impl Iterator<Item = &EquipmentNeed> {
+        self.equipment.iter().chain(
+            self.part_requirements
+                .iter()
+                .filter_map(|r| r.equipment.as_ref())
+                .flatten(),
+        )
+    }
+
     /// 주당 시수 (분할한 교시 수의 합)
     pub fn weekly_periods(&self) -> u32 {
         self.split.iter().map(|&n| n as u32).sum()

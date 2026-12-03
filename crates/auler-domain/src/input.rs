@@ -136,7 +136,7 @@ pub struct InputDocument {
     /// 항상 [`SCHEMA_V1`]
     pub schema: String,
     pub term: TermInput,
-    /// Exact field locations when a single record is assembled from multiple source rows.
+    /// Field locations for records assembled from multiple cells. Diagnostics use the closest supplied path.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub locations: BTreeMap<String, SourceRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -272,6 +272,9 @@ pub struct RoomInput {
     /// 공용실 외부 일정을 확인한 날 `YYYY-MM-DD`
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule_checked: Option<String>,
+    /// 확인한 외부 일정의 학기. 예: 2027-1, 2027-summer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schedule_term: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info_source: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -354,6 +357,19 @@ pub struct EquipmentNeedInput {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct PartRequirementsInput {
+    /// 1부터 세는 주간 수업 회차.
+    pub part: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructors: Option<Vec<InstructorRefInput>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<Vec<EquipmentNeedInput>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SectionInput {
     /// 학수번호
     pub course: CodeValue,
@@ -377,6 +393,8 @@ pub struct SectionInput {
     /// 배치 단위별 연속 교시 수. 없으면 주당 시수를 한 번에 배치한다
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub split: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub part_requirements: Vec<PartRequirementsInput>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equipment: Vec<EquipmentNeedInput>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

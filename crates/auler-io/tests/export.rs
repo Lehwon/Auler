@@ -10,6 +10,105 @@ use auler_store::{ChangeMeta, Op, Record, Workspace};
 use calamine::{Data, Reader, Xlsx};
 
 #[test]
+fn mixed_section_keeps_its_weekly_room_equipment_and_instructors_through_export() {
+    use auler_domain::model::{MeetingRef, Placement, RoomKind};
+    use auler_domain::time::Weekday;
+    let input = serde_json::json!({
+        "schema":"auler.input.v1","term":{"year":2027,"season":"1"},
+        "setup":{"days":["mon"],"periods":[
+            {"label":"1","start":"09:00","end":"09:50"},{"label":"2","start":"10:00","end":"10:50"},
+            {"label":"3","start":"11:00","end":"11:50"}]},
+        "equipment":[{"code":"PC","name":"PC","scope":"per_person"}],
+        "rooms":[{"building":"A","number":"101","kind":"lecture","total_seats":30},
+            {"building":"A","number":"201","kind":"lab","total_seats":30,"equipment":[{"code":"PC","owned":20}]},
+            {"building":"A","number":"202","kind":"lab","total_seats":30}],
+        "instructors":[{"code":"P1","name":"Lee"},{"code":"P2","name":"Kim"}],
+        "courses":[{"code":"C1","name":"Design"},{"code":"C2","name":"Seminar"}],
+        "sections":[{"course":"C1","section":"01","kind":"mixed","enrollment":20,"weekly_periods":3,"split":[2,1],
+          "room_kind":"lecture","instructors":[{"code":"P1"}],
+          "part_requirements":[{"part":2,"room_kind":"lab","equipment":[{"code":"PC","quantity":1}],"instructors":[{"code":"P2"}]}]},
+          {"course":"C2","section":"01","kind":"lecture","enrollment":15,"weekly_periods":1,"room_kind":"lecture","instructors":[{"code":"P1"}]}]
+    });
+    let mut data = resolve(&InputDocument::from_json(&input.to_string()).unwrap()).unwrap();
+    let section = &data.sections[0];
+    let [theory, lab] = [0, 1].map(|part| MeetingRef {
+        section: section.id,
+        part,
+    });
+    let position = |meeting, room: usize| Placement {
+        meeting,
+        day: Weekday::Mon,
+        start: 0,
+        room: Some(data.rooms[room].id),
+        locked: false,
+    };
+    let concurrent = position(data.sections[1].meetings().next().unwrap(), 0);
+    let evaluator = auler_engine::Evaluator::new(&data);
+    assert!(
+        !evaluator
+            .evaluate(&position(theory, 0), std::slice::from_ref(&concurrent))
+            .can_assign()
+    );
+    assert!(
+        evaluator
+            .evaluate(&position(lab, 1), &[concurrent])
+            .can_assign()
+    );
+    assert!(!evaluator.evaluate(&position(lab, 0), &[]).can_assign());
+    assert!(!evaluator.evaluate(&position(lab, 2), &[]).can_assign());
+    let solved = LocalSolver.solve(
+        &data,
+        SolveOptions::default(),
+        &AtomicBool::new(false),
+        &mut |_| {},
+    );
+    assert!(solved.unassigned.is_empty());
+    data.placements = solved.placements;
+    let term = data.setup.key;
+    let directory = tempfile::tempdir().unwrap();
+    let workspace = Workspace::create(directory.path().join("split.auler"), "Design").unwrap();
+    workspace
+        .import_term(data, ChangeMeta::direct("mixed section"))
+        .unwrap();
+    workspace
+        .finalize_checked(
+            term,
+            workspace.revision().unwrap(),
+            true,
+            ChangeMeta::direct("final"),
+        )
+        .unwrap();
+    let snapshot = Snapshot::load(&workspace, term, 1).unwrap();
+    let saved = workspace.load_term(term).unwrap();
+    let teacher = saved
+        .instructors
+        .iter()
+        .find(|p| p.code.as_str() == "P2")
+        .unwrap();
+    let meetings = snapshot.meetings(View::Instructor(teacher.id));
+    assert_eq!(meetings.len(), 1);
+    assert_eq!(meetings[0].placement.meeting.part, 1);
+    assert_eq!(meetings[0].room.kind, RoomKind::Lab);
+    assert_eq!(meetings[0].room.key.number, "201");
+    assert_eq!(snapshot.instructors(meetings[0]), "Kim");
+    let workbook = snapshot
+        .xlsx(
+            View::Instructor(teacher.id),
+            Language::En,
+            Layout::List,
+            Fields::default(),
+        )
+        .unwrap();
+    let mut xlsx = Xlsx::new(Cursor::new(workbook)).unwrap();
+    let sheet = xlsx.worksheet_range("Timetable").unwrap();
+    let mut rows = sheet.rows().skip(4);
+    let row = rows.next().unwrap();
+    assert_eq!(row[6], Data::String("Kim".into()));
+    assert_eq!(row[7], Data::String(meetings[0].room.key.to_string()));
+    assert!(rows.next().is_none());
+}
+
+#[test]
 fn outputs_keep_the_selected_finalization_and_only_include_shared_fields() {
     let fixture = include_str!("../../../samples/reference.json");
     let mut data = resolve(&InputDocument::from_json(fixture).unwrap()).unwrap();

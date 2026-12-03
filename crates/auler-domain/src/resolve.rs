@@ -19,15 +19,15 @@ use crate::code::{
     SectionCode, compact_room_text,
 };
 use crate::input::{
-    CodeValue, ConstraintInput, InputDocument, InstructorRefInput, PeriodInput, RoomRefInput,
-    SCHEMA_V1, SetupInput, TargetInput, WindowInput,
+    CodeValue, ConstraintInput, EquipmentNeedInput, InputDocument, InstructorRefInput, PeriodInput,
+    RoomRefInput, SCHEMA_V1, SetupInput, TargetInput, WindowInput,
 };
 use crate::model::{
     ClassKind, Constraint, ConstraintId, ConstraintStatus, Course, CourseId, DateRange, Enrollment,
     EquipmentId, EquipmentKind, EquipmentNeed, EquipmentScope, GroupId, GroupLink, Instructor,
-    InstructorId, MeetingRef, Placement, Room, RoomEquipment, RoomId, RoomKind, Rule, SchoolRules,
-    Section, SectionId, SourceRef, Strength, StudentGroup, Target, TermData, TermKey, TermSeason,
-    TermSetup, TimeWindow,
+    InstructorId, MeetingRef, PartRequirements, Placement, Room, RoomEquipment, RoomId, RoomKind,
+    Rule, SchoolRules, Section, SectionId, SourceRef, Strength, StudentGroup, Target, TermData,
+    TermKey, TermSeason, TermSetup, TimeWindow,
 };
 use crate::time::{Break, ClockTime, Date, Period, PeriodTable, PeriodTableError, Weekday};
 
@@ -680,11 +680,11 @@ fn depends_on(item: &ReviewValue, target: &ReviewValue) -> bool {
             room.equipment.iter().any(|e| e.equipment == kind.id)
         }
         (ReviewValue::Section(section), ReviewValue::Equipment(kind)) => {
-            section.equipment.iter().any(|e| e.equipment == kind.id)
+            section.equipment_refs().any(|e| e.equipment == kind.id)
         }
         (ReviewValue::Section(section), ReviewValue::Course(course)) => section.course == course.id,
         (ReviewValue::Section(section), ReviewValue::Instructor(instructor)) => {
-            section.instructors.contains(&instructor.id)
+            section.instructor_refs().any(|id| *id == instructor.id)
         }
         (ReviewValue::Section(section), ReviewValue::Group(group)) => {
             section.groups.iter().any(|g| g.group == group.id)
@@ -828,7 +828,15 @@ impl Resolver<'_> {
         self.issues.push(Issue {
             source: self
                 .locations
-                .and_then(|locations| locations.get(&path))
+                .and_then(|locations| {
+                    std::iter::successors(Some(path.as_str()), |candidate| {
+                        candidate.rsplit_once(['.', '[']).map(|(parent, _)| parent)
+                    })
+                    .take_while(|candidate| {
+                        *candidate == path || candidate.contains(['.', '[']) || source.is_none()
+                    })
+                    .find_map(|candidate| locations.get(candidate))
+                })
                 .or(source)
                 .cloned(),
             path,
@@ -1267,6 +1275,19 @@ impl Resolver<'_> {
                 &r.schedule_checked,
                 src,
             );
+            let term = TermSeason::parse(&doc.term.season).map(|season| TermKey {
+                year: doc.term.year,
+                season,
+            });
+            let mut schedule_checks = Vec::new();
+            if let Some(label) = r.schedule_term.as_deref() {
+                match (term, checked) {
+                    (Some(term), Some(date)) if label.trim() == term.to_string() => {
+                        schedule_checks.push(crate::model::RoomScheduleCheck { term, date });
+                    }
+                    _ => self.invalid(format!("{path}.schedule_term"), label, src),
+                }
+            }
             let (Some(key), Some(kind)) = (key, kind) else {
                 continue;
             };
@@ -1282,7 +1303,8 @@ impl Resolver<'_> {
                 available_seats,
                 equipment: items,
                 shared: r.shared,
-                schedule_checked: checked,
+                schedule_checked: checked.filter(|_| schedule_checks.is_empty()),
+                schedule_checks,
                 info_source: Self::opt_text(&r.info_source),
             });
         }
@@ -1547,6 +1569,86 @@ impl Resolver<'_> {
         None
     }
 
+    fn section_instructors(
+        &mut self,
+        path: &str,
+        input: &[InstructorRefInput],
+        catalog: &[Instructor],
+        src: Option<&SourceRef>,
+    ) -> Vec<InstructorId> {
+        let mut instructors = Vec::new();
+        for (j, t) in input.iter().enumerate() {
+            if let Some(id) =
+                self.instructor_ref(&format!("{path}.instructors[{j}]"), t, src, catalog)
+            {
+                if instructors.contains(&id) {
+                    self.push(
+                        format!("{path}.instructors[{j}]"),
+                        IssueKind::Duplicate {
+                            key: catalog
+                                .iter()
+                                .find(|instructor| instructor.id == id)
+                                .map(|instructor| instructor.code.to_string())
+                                .unwrap_or_default(),
+                        },
+                        src,
+                    );
+                } else {
+                    instructors.push(id);
+                }
+            }
+        }
+
+        instructors
+    }
+
+    fn section_equipment(
+        &mut self,
+        path: &str,
+        input: &[EquipmentNeedInput],
+        catalog: &[EquipmentKind],
+        src: Option<&SourceRef>,
+    ) -> Vec<EquipmentNeed> {
+        let mut needs: Vec<EquipmentNeed> = Vec::new();
+        for (j, e) in input.iter().enumerate() {
+            let epath = format!("{path}.equipment[{j}]");
+            let Some(code) = self.code(&format!("{epath}.code"), &e.code, src, EquipmentCode::new)
+            else {
+                continue;
+            };
+            let Some(kind) = catalog.iter().find(|k| k.code == code) else {
+                self.push(
+                    format!("{epath}.code"),
+                    IssueKind::UnknownReference {
+                        key: code.to_string(),
+                    },
+                    src,
+                );
+                continue;
+            };
+            if e.quantity == 0 {
+                self.push(format!("{epath}.quantity"), IssueKind::Zero, src);
+                continue;
+            }
+            if needs.iter().any(|need| need.equipment == kind.id) {
+                self.push(
+                    format!("{epath}.code"),
+                    IssueKind::Duplicate {
+                        key: code.to_string(),
+                    },
+                    src,
+                );
+                continue;
+            }
+            needs.push(EquipmentNeed {
+                equipment: kind.id,
+                quantity: e.quantity,
+            });
+        }
+
+        needs
+    }
+
     fn sections(&mut self, doc: &InputDocument, ctx: &Context<'_>) -> Vec<Section> {
         let mut seen = BTreeMap::new();
         let mut out = Vec::new();
@@ -1592,32 +1694,7 @@ impl Resolver<'_> {
                 found
             });
 
-            let mut instructors = Vec::new();
-            for (j, t) in s.instructors.iter().enumerate() {
-                if let Some(id) = self.instructor_ref(
-                    &format!("{path}.instructors[{j}]"),
-                    t,
-                    src,
-                    ctx.instructors,
-                ) {
-                    if instructors.contains(&id) {
-                        self.push(
-                            format!("{path}.instructors[{j}]"),
-                            IssueKind::Duplicate {
-                                key: ctx
-                                    .instructors
-                                    .iter()
-                                    .find(|instructor| instructor.id == id)
-                                    .map(|instructor| instructor.code.to_string())
-                                    .unwrap_or_default(),
-                            },
-                            src,
-                        );
-                    } else {
-                        instructors.push(id);
-                    }
-                }
-            }
+            let instructors = self.section_instructors(&path, &s.instructors, ctx.instructors, src);
 
             let mut groups = Vec::new();
             for (j, g) in s.groups.iter().enumerate() {
@@ -1694,43 +1771,42 @@ impl Resolver<'_> {
                 self.push(format!("{path}.enrollment"), IssueKind::Zero, src);
             }
 
-            let mut needs: Vec<EquipmentNeed> = Vec::new();
-            for (j, e) in s.equipment.iter().enumerate() {
-                let epath = format!("{path}.equipment[{j}]");
-                let Some(code) =
-                    self.code(&format!("{epath}.code"), &e.code, src, EquipmentCode::new)
-                else {
-                    continue;
-                };
-                let Some(kind) = ctx.equipment.iter().find(|k| k.code == code) else {
-                    self.push(
-                        format!("{epath}.code"),
-                        IssueKind::UnknownReference {
-                            key: code.to_string(),
-                        },
-                        src,
-                    );
-                    continue;
-                };
-                if e.quantity == 0 {
-                    self.push(format!("{epath}.quantity"), IssueKind::Zero, src);
+            let needs = self.section_equipment(&path, &s.equipment, ctx.equipment, src);
+            let mut part_requirements = Vec::new();
+            let mut seen_parts = std::collections::BTreeSet::new();
+            for (j, row) in s.part_requirements.iter().enumerate() {
+                let field = format!("{path}.part_requirements[{j}]");
+                if row.part == 0 || usize::from(row.part) > split.len() {
+                    self.invalid(format!("{field}.part"), &row.part.to_string(), src);
                     continue;
                 }
-                if needs.iter().any(|need| need.equipment == kind.id) {
+                if !seen_parts.insert(row.part) {
                     self.push(
-                        format!("{epath}.code"),
+                        format!("{field}.part"),
                         IssueKind::Duplicate {
-                            key: code.to_string(),
+                            key: row.part.to_string(),
                         },
                         src,
                     );
                     continue;
                 }
-                needs.push(EquipmentNeed {
-                    equipment: kind.id,
-                    quantity: e.quantity,
+                part_requirements.push(PartRequirements {
+                    part: row.part,
+                    instructors: row
+                        .instructors
+                        .as_ref()
+                        .map(|list| self.section_instructors(&field, list, ctx.instructors, src)),
+                    room_kind: row
+                        .room_kind
+                        .as_deref()
+                        .and_then(|k| self.room_kind(&format!("{field}.room_kind"), k, src)),
+                    equipment: row
+                        .equipment
+                        .as_ref()
+                        .map(|list| self.section_equipment(&field, list, ctx.equipment, src)),
                 });
             }
+            part_requirements.sort_by_key(|row| row.part);
 
             let (Some(course), Some(code), Some(kind)) = (course, code, kind) else {
                 continue;
@@ -1751,6 +1827,7 @@ impl Resolver<'_> {
                 kind,
                 room_kind,
                 split,
+                part_requirements,
                 equipment: needs,
             });
         }
@@ -2193,6 +2270,7 @@ mod tests {
                 }],
                 shared: b == "본관",
                 schedule_checked: None,
+                schedule_term: None,
                 info_source: None,
                 source: None,
             });
@@ -2218,6 +2296,7 @@ mod tests {
             source: None,
         });
         doc.sections.push(SectionInput {
+            part_requirements: Vec::new(),
             course: "CSE2010".into(),
             section: "01".into(),
             instructors: vec![InstructorRefInput {
@@ -2259,7 +2338,7 @@ mod tests {
         assert_eq!(s.weekly_periods(), 3);
         assert_eq!(data.instructor(s.instructors[0]).unwrap().name, "이서연");
         assert_eq!(data.rooms[0].equipment[0].available, 30);
-        assert!(data.rooms[2].needs_external_check());
+        assert!(data.rooms[2].needs_external_check(data.setup.key));
     }
 
     #[test]
@@ -2361,6 +2440,32 @@ mod tests {
             code: None,
             name: Some("김민수".into()),
         }];
+        doc.sections[0].source = Some(SourceRef {
+            row: Some(5),
+            column: Some("D".into()),
+            ..Default::default()
+        });
+        doc.locations.insert(
+            "sections".into(),
+            SourceRef {
+                row: Some(3),
+                column: Some("A".into()),
+                ..Default::default()
+            },
+        );
+        let issues = resolve(&doc).unwrap_err();
+        assert_eq!(
+            issues[0].source.as_ref().unwrap().column.as_deref(),
+            Some("D")
+        );
+        doc.locations.insert(
+            "sections[0].instructors".into(),
+            SourceRef {
+                row: Some(5),
+                column: Some("E".into()),
+                ..Default::default()
+            },
+        );
         let issues = resolve(&doc).unwrap_err();
         assert_eq!(
             kinds(&issues),
@@ -2370,6 +2475,23 @@ mod tests {
             unreachable!()
         };
         assert_eq!(candidates.len(), 2);
+        assert_eq!(
+            issues[0].source.as_ref().unwrap().column.as_deref(),
+            Some("E")
+        );
+        doc.locations.insert(
+            "sections[0].instructors[0].name".into(),
+            SourceRef {
+                row: Some(5),
+                column: Some("F".into()),
+                ..Default::default()
+            },
+        );
+        let issues = resolve(&doc).unwrap_err();
+        assert_eq!(
+            issues[0].source.as_ref().unwrap().column.as_deref(),
+            Some("F")
+        );
     }
 
     #[test]

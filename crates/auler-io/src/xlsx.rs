@@ -1,6 +1,7 @@
 //! 표준 XLSX 입력을 공통 입력 문서로 변환한다.
 
 mod document;
+pub mod scope;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek};
@@ -511,6 +512,22 @@ fn cell_value(data: &DataRef<'_>, column: &ColumnSpec) -> Option<Value> {
                 vec![code()?]
             };
             Some(Value::Array(values))
+        }
+        ColumnKind::EquipmentList => {
+            let text = text?;
+            if text.trim() == "[]" {
+                return Some(json!([]));
+            }
+            let mut needs = Vec::new();
+            for entry in text.split(LIST_SEPARATOR) {
+                let (code, quantity) = entry.trim().rsplit_once(char::is_whitespace)?;
+                let quantity = quantity.parse::<u32>().ok().filter(|n| *n > 0)?;
+                if code.trim().is_empty() {
+                    return None;
+                }
+                needs.push(json!({"code": code.trim(), "quantity": quantity}));
+            }
+            Some(Value::Array(needs))
         }
         ColumnKind::Split => {
             let parts = if let Some(text) = text {

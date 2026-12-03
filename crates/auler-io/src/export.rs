@@ -196,7 +196,11 @@ impl Snapshot {
             .filter(|meeting| match view {
                 View::All => true,
                 View::Year(grade) => self.years(meeting.section).contains(&grade),
-                View::Instructor(id) => meeting.section.instructors.contains(&id),
+                View::Instructor(id) => meeting
+                    .section
+                    .requirements(meeting.placement.meeting.part)
+                    .instructors
+                    .contains(&id),
                 View::Room(id) => meeting.room.id == id,
             })
             .collect::<Vec<_>>();
@@ -293,6 +297,7 @@ impl Snapshot {
     pub fn instructors(&self, meeting: Meeting<'_>) -> String {
         meeting
             .section
+            .requirements(meeting.placement.meeting.part)
             .instructors
             .iter()
             .filter_map(|id| self.data.instructor(*id))
@@ -553,10 +558,11 @@ impl Snapshot {
         let rooms: Vec<_> = self.data.rooms.iter().map(|room| serde_json::json!({
             "id": room.id, "key": room.key, "kind": room.kind, "department": room.department,
             "total_seats": room.total_seats, "available_seats": room.available_seats,
-            "equipment": room.equipment, "shared": room.shared, "schedule_checked": room.schedule_checked,
+            "equipment": room.equipment, "shared": room.shared,
+            "schedule_checked": room.checked_on(self.data.setup.key).or(room.schedule_checked),
+            "schedule_term": room.checked_on(self.data.setup.key).map(|_| self.data.setup.key.to_string()),
         })).collect();
-        let constraints: Vec<_> = self.data.constraints.iter()
-            .filter(|constraint| constraint.is_active() && selected.contains(&constraint.id))
+        let constraints: Vec<_> = self.selected_handover_constraints(selected)
             .map(|constraint| serde_json::json!({
                 "id": constraint.id, "target": constraint.target, "rule": constraint.rule,
                 "strength": constraint.strength, "weight": constraint.weight, "period": constraint.period,
@@ -569,5 +575,15 @@ impl Snapshot {
             "groups": self.data.groups, "equipment": self.data.equipment, "rooms": rooms,
             "sections": self.data.sections, "placements": self.data.placements, "constraints": constraints,
         }))
+    }
+
+    pub fn selected_handover_constraints<'a>(
+        &'a self,
+        selected: &'a BTreeSet<ConstraintId>,
+    ) -> impl Iterator<Item = &'a auler_domain::model::Constraint> {
+        self.data
+            .constraints
+            .iter()
+            .filter(|constraint| constraint.is_active() && selected.contains(&constraint.id))
     }
 }

@@ -63,6 +63,25 @@ pub fn timetable(
     options: &TimetableOptions,
     preview: Option<Preview>,
 ) -> Result<Output, String> {
+    timetable_output(snapshot, options, preview, true)
+}
+
+/// Render a page without serializing or embedding fonts in a PDF file.
+pub fn timetable_preview(
+    snapshot: &Snapshot,
+    options: &TimetableOptions,
+    preview: Preview,
+) -> Result<(Vec<u8>, usize), String> {
+    let output = timetable_output(snapshot, options, Some(preview), false)?;
+    Ok((output.preview.ok_or("Invalid preview page")?, output.pages))
+}
+
+fn timetable_output(
+    snapshot: &Snapshot,
+    options: &TimetableOptions,
+    preview: Option<Preview>,
+    include_pdf: bool,
+) -> Result<Output, String> {
     let TimetableOptions {
         locale,
         target,
@@ -115,7 +134,7 @@ pub fn timetable(
         }],
     };
     let fonts = windows_fonts().ok_or("Missing Windows fonts folder")?;
-    render(&schedule, &fonts, preview)
+    render_output(&schedule, &fonts, preview, include_pdf)
 }
 
 /// Locate the Windows fonts without distributing them with the application.
@@ -129,6 +148,15 @@ pub fn render(
     schedule: &Schedule<'_>,
     font_paths: &[impl AsRef<Path>],
     preview_page: Option<Preview>,
+) -> Result<Output, String> {
+    render_output(schedule, font_paths, preview_page, true)
+}
+
+fn render_output(
+    schedule: &Schedule<'_>,
+    font_paths: &[impl AsRef<Path>],
+    preview_page: Option<Preview>,
+    include_pdf: bool,
 ) -> Result<Output, String> {
     let _lock = COMPILE.lock().map_err(|_| "PDF renderer unavailable")?;
     let _clear_cache = ClearCache;
@@ -159,7 +187,11 @@ pub fn render(
                 .map_err(|error| error.to_string())
         })
         .transpose()?;
-    let pdf = typst_pdf::pdf(&document, &PdfOptions::default()).map_err(diagnostics)?;
+    let pdf = if include_pdf {
+        typst_pdf::pdf(&document, &PdfOptions::default()).map_err(diagnostics)?
+    } else {
+        Vec::new()
+    };
     Ok(Output {
         pdf,
         pages: document.pages().len(),
