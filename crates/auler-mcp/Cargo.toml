@@ -1,0 +1,29 @@
+[package]
+name = "auler-mcp"
+description = "Auler's local MCP bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+auler-domain.workspace = true
+auler-store.workspace = true
+serde.workspace = true
+serde_path_to_error = "0.1.20"
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+getrandom = "0.4.3"
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
