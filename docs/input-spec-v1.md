@@ -13,6 +13,8 @@ Auler에 자료가 들어오는 세 경로, 즉 표준 XLSX 가져오기, 내장
 - **원본 위치를 남긴다.** 모든 기록에 `source`(파일, 시트, 행, 열)를 붙일 수 있다. 검토 화면은 원본과 변환값을 나란히 보여준다.
 - **조건의 `status`는 해석 상태다.** `confirmed`는 대상·시간·강도가 정해졌다는 뜻이고, `pending`은 사람의 확인이 필요하다는 뜻이다. 어느 쪽이든 검토함에서 승인해야 적용되며, `pending` 조건은 승인 뒤에도 편성에 쓰지 않는다.
 
+내장 ChatGPT의 엑셀 전송 미리보기는 선택한 시트와 셀 범위의 로컬 원본과 전송값을 나란히 표시한다. 숨긴 시트는 선택 목록에서 제외된다. 보이는 시트에서 숨긴 행·열도 범위에 들어 있으면 미리보기에 표시되므로, 전송 범위를 좁히거나 해당 열의 포함을 해제해 제외한다. 모든 셀의 가명 처리에는 첫 행도 포함된다. 수식과 엑셀 오류 셀은 자동으로 제외하고, JSON 보기에서 실제 전송 본문을 확인할 수 있다.
+
 ## 문서
 
 ```json
@@ -33,7 +35,7 @@ Auler에 자료가 들어오는 세 경로, 즉 표준 XLSX 가져오기, 내장
 }
 ```
 
-`schema`와 `term`만 반드시 있어야 한다. 나머지는 필요한 것만 쓴다. `season`은 `1`, `summer`, `2`, `winter`. 여러 시트의 행을 합쳐 만든 기록은 선택 필드인 `locations`에 필드별 원본 셀을 남길 수 있다.
+`schema`와 `term`만 반드시 있어야 한다. 나머지는 필요한 것만 쓴다. `season`은 `1`, `summer`, `2`, `winter`. 여러 셀에서 만든 기록은 `locations`에 필드별 원본 셀을 남길 수 있다. 진단 경로와 정확히 일치하는 출처를 우선 사용하고 없으면 가장 가까운 상위 경로를 확인한다. 컬렉션 전체의 위치와 행의 `source`가 모두 있으면 행 위치를 사용한다.
 
 ### setup: 학기 설정
 
@@ -51,7 +53,7 @@ Auler에 자료가 들어오는 세 경로, 즉 표준 XLSX 가져오기, 내장
 
 장비 `{code, name, scope}`. `scope`가 `per_person`이면 수강생 한 명마다(실습용 PC), `per_room`이면 강의실에 있으면 된다(빔프로젝터).
 
-강의실 `{building, number, kind, department, total_seats, available_seats, equipment, shared, schedule_checked, info_source}`. `number` 끝의 `호`는 떼고 저장한다. `kind`는 `lecture`, `lab`, `seminar`, `other`. 장비는 `{code, owned, available, inspection_from, inspection_until}`이며 `available`은 고장 등을 뺀 정상 수량이다. `shared`인 공용실은 `schedule_checked`(외부 일정 확인일)가 없으면 빈 방으로 보지 않는다.
+강의실 `{building, number, kind, department, total_seats, available_seats, equipment, shared, schedule_checked, schedule_term, info_source}`. `number` 끝의 `호`는 떼고 저장한다. `kind`는 `lecture`, `lab`, `seminar`, `other`. 장비는 `{code, owned, available, inspection_from, inspection_until}`이며 `available`은 고장 등을 뺀 정상 수량이다. `shared`인 공용실은 외부 일정을 확인한 날짜 `schedule_checked`와 대상 학기 `schedule_term`(예: `2027-1`)를 함께 지정한다. 확인은 개강 전에도 가능하다. 대상 학기는 문서의 학기와 일치해야 한다. 기존 자료의 날짜만 있는 기록은 보존하며 편성 전에 해당 학기를 다시 확인한다.
 
 ### instructors, groups, courses: 교원, 수강 집단, 과목
 
@@ -68,6 +70,22 @@ Auler에 자료가 들어오는 세 경로, 즉 표준 XLSX 가져오기, 내장
 | `kind`, `room_kind` | 수업 형태(`lecture`, `lab`, `mixed`), 필요한 강의실 유형 |
 | `weekly_periods`, `split` | 주당 시수와 배치 단위별 연속 교시 수. 주당 3시간을 2+1로 나누면 `[2, 1]`. 없으면 한 번에 배치 |
 | `equipment` | `{code, quantity}` 목록. 1인당 장비면 한 명당 수량 |
+
+`part_requirements`는 회차별 요건 목록이다. 각 행의 `part`는 1부터 세는 분할 회차로 중복될 수 없다. `instructors`, `room_kind`, `equipment` 중 필요한 항목만 넣고 나머지는 분반 기본값을 사용한다. 교원이나 장비 목록에 `[]`를 넣으면 그 회차에는 해당 요건이 없다.
+
+예를 들어 `split: [2, 1]`, `room_kind: "lecture"`인 분반에 아래 목록을 지정하면 두 번째 수업만 실습실에서 진행하고 학생당 필요한 PC 수량은 장비 정의를 따른다.
+
+```json
+{
+  "course": "CSE2010", "section": "01", "kind": "mixed", "enrollment": 20,
+  "weekly_periods": 3, "split": [2, 1], "room_kind": "lecture",
+  "instructors": [{"code": "P01"}],
+  "part_requirements": [{
+    "part": 2, "room_kind": "lab", "instructors": [{"code": "P02"}],
+    "equipment": [{"code": "PC", "quantity": 1}]
+  }]
+}
+```
 
 ### constraints: 편성 조건
 
@@ -115,6 +133,7 @@ Auler에 자료가 들어오는 세 경로, 즉 표준 XLSX 가져오기, 내장
 - 코드 열은 텍스트 서식이다. 숫자 칸으로 바뀐 코드는 "확인 필요"로 표시한다.
 - 여러 값은 `;`로(`월;화;수`), 분할은 `+`로(`2+1`) 적는다. 예/아니오 열과 정해진 값 열에는 목록 선택이 있다.
 - 편성 조건 시트는 한 행이 시간 범위 하나다. 조건 번호가 같은 행은 한 조건으로 묶는다.
+- 선택 시트 **회차별 수업 요건**에 학수번호·분반·주간 수업 회차를 입력한다. 담당 교원 코드는 `P01;P02`, 장비 코드와 수량은 `PC 1;BEAM 1`처럼 적는다. 빈칸은 분반 기본값을 사용한다. 교원·장비에 `[]`를 입력하면 해당 회차의 목록을 비운다.
 - 강의실 장비, 분반 수강 집단, 분반 장비는 각각 같은 파일의 강의실·분반 키로 연결한다. 연결 기준이 숫자 셀이면 코드를 텍스트로 확인한다(`numeric_child_key`, `numeric_parent_key`). 대상 행이 없거나 중복되면 해당 시트의 키를 확인한다(`missing_parent`, `duplicate_parent`). 코드 형식이 잘못된 행은 `invalid_parent_key`로 표시한다. 확인 항목에 원본 키 셀을 남긴다.
 
 ## 가상 데이터

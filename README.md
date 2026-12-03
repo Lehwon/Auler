@@ -6,6 +6,12 @@
 
 [Windows 설치 안내 / Windows installation guide](docs/install.md)
 
+[업무 사용 안내 / User guide](docs/user-guide.md)
+
+[MCP 연결 예제 / MCP walkthrough](docs/mcp.md)
+
+[기여 안내 / Contributing](CONTRIBUTING.md)
+
 ## 목표
 
 - 로그인 없이 로컬에서 편성, 저장, 출력
@@ -43,7 +49,7 @@ cargo test --workspace             # 단위·UI·번역 테스트 (UI 스냅숏:
 
 **백업·복원**에서 작업공간 전체를 새 `.auler-backup` 파일에 저장할 수 있다. Windows에선 현재 계정에 파일 접근 권한을 부여한다. 복원할 때는 새 경로에 저장하고 무결성과 주요 건수를 확인한 후 복원본을 열지 선택한다.
 
-`auler-cli`에 표준 XLSX 또는 공통 입력 문서 JSON 경로를 주면 검증 후 편성 초안과 미배정 사유를 출력한다. 기본 제한시간은 3초이며 `--time-limit-ms`로 바꿀 수 있다. `--json`은 자동화에서 읽을 수 있는 형식을 사용한다. 종료 코드는 성공 0, 입력·인자 오류 2, 전체 편성이 불가능함을 확인한 경우 3, 제한시간 안에 전체 시간표를 찾지 못한 경우 4다.
+`auler-cli`에 표준 XLSX 또는 공통 입력 문서 JSON 경로를 주면 검증 후 편성 초안과 미배정 사유를 출력한다. 기본 제한시간은 3초이며 `--time-limit-ms`로 바꿀 수 있다. `--json`은 자동화에서 읽을 수 있는 형식을 사용한다. 종료 코드는 성공 0, 입력·인자 오류 2, 전체 편성이 불가능함을 확인한 경우 3, 제한시간 안에 전체 시간표를 찾지 못한 경우 4, 취소 130이다.
 
 ## English
 
